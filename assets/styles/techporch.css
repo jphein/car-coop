@@ -110,6 +110,10 @@ html:root body {
 html:root button, html:root input, html:root select, html:root textarea, html:root .btn {
     font-family: inherit;
 }
+/* Bootstrap's accordion chevron is a dark SVG: light it in dark */
+html:root[data-theme='dark'] .accordion-button::after {
+    filter: brightness(0) invert(1);
+}
 /* Upstream's sign-in shell is always a light wash, even in dark: make it follow the theme */
 html:root[data-theme='dark'] .auth-shell {
     background: var(--cc-bg);
