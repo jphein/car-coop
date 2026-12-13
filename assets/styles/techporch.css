@@ -47,12 +47,16 @@ html:root:not([data-theme='dark']):not([data-theme='classic']) {
     --cc-chart-1: #0f766e;
     --cc-chart-2: #d97706;
     --cc-chart-3: #5c4236;
-    --cc-font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --cc-font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
     --bs-primary: #0f766e;
     --bs-primary-rgb: 15, 118, 110;
     --bs-link-color: var(--cc-link);
     --bs-link-hover-color: #08403d;
+}
+
+/* Fonts apply to every theme, "classic" included */
+html:root {
+    --cc-font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --cc-font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
     --bs-body-font-family: var(--cc-font-body);
 }
 
@@ -89,6 +93,17 @@ html:root[data-theme='dark'] {
 html:root body {
     background: var(--cc-bg);
     font-family: var(--cc-font-body);
+}
+html:root button, html:root input, html:root select, html:root textarea, html:root .btn {
+    font-family: inherit;
+}
+/* Upstream's sign-in shell is always a light wash, even in dark: make it follow the theme */
+html:root[data-theme='dark'] .auth-shell {
+    background: var(--cc-bg);
+    color: var(--cc-text);
+}
+html:root[data-theme='dark'] .auth-shell :is(h1, h2, h3, h4, h5, h6, label, .form-check-label) {
+    color: var(--cc-text);
 }
 html:root h1, html:root h2, html:root h3, html:root h4, html:root h5, html:root h6,
 html:root .navbar-brand {
