@@ -4,17 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <title>{% block title %}Car Coop{% endblock %}</title>
+    <title>{% block title %}{{ brand_name }}{% endblock %}</title>
     <style>
         body {
             margin: 0;
             padding: 0;
-            background-color: #f0f2f5;
+            background-color: #faf8f5;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, 'Helvetica Neue', Arial, sans-serif;
             font-size: 15px;
-            color: #333333;
+            color: #2c1f1a;
         }
-        a { color: #2563eb; }
+        a { color: #0b5e5a; }
         table { border-collapse: collapse; }
         p { margin: 0 0 16px; line-height: 1.6; }
         p:last-child { margin-bottom: 0; }
@@ -29,7 +29,7 @@
         .data-table td {
             padding: 5px 0;
             vertical-align: top;
-            color: #333333;
+            color: #2c1f1a;
         }
         blockquote {
             margin: 0;
@@ -47,7 +47,7 @@
 </head>
 <body>
     <table width="100%" cellpadding="0" cellspacing="0" role="presentation"
-           style="background-color:#f0f2f5;">
+           style="background-color:#faf8f5;">
         <tr>
             <td align="center" style="padding:32px 16px;">
 
@@ -56,13 +56,13 @@
 
                     {# ── Header ─────────────────────────────────────── #}
                     <tr>
-                        <td style="background-color:#1e2d3d;padding:24px 40px;text-align:center;">
+                        <td style="background-color:#0b5e5a;padding:24px 40px;text-align:center;">
                             <a href="{{ homepage_url|default('#') }}"
                                style="text-decoration:none;display:inline-flex;align-items:center;gap:12px;">
                                 <img src="{{ homepage_url|default('') }}/images/email-logo.png"
-                                     alt="Car Coop" width="44" height="44"
+                                     alt="{{ brand_name }}" width="44" height="44"
                                      style="border-radius:50%;display:block;">
-                                <span style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif;font-size:22px;font-weight:600;color:#ffffff;letter-spacing:0.3px;">Car&nbsp;Coop</span>
+                                <span style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif;font-size:22px;font-weight:600;color:#ffffff;letter-spacing:0.3px;">{{ brand_name|replace({' ': '&nbsp;'})|raw }}</span>
                             </a>
                         </td>
                     </tr>
@@ -83,15 +83,15 @@
                     {# ── Divider ─────────────────────────────────────── #}
                     <tr>
                         <td style="padding:0 40px;">
-                            <div style="border-top:1px solid #e8ecf0;"></div>
+                            <div style="border-top:1px solid #e0d6cc;"></div>
                         </td>
                     </tr>
 
                     {# ── Footer ──────────────────────────────────────── #}
                     <tr>
-                        <td style="padding:20px 40px 28px;color:#888888;font-size:13px;line-height:1.6;">
+                        <td style="padding:20px 40px 28px;color:#5c4236;font-size:13px;line-height:1.6;">
                             <p style="margin:0 0 2px;">{{ 'event_email.footer.sign_off'|trans }}</p>
-                            <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-style:italic;color:#666666;">{{ 'event_email.footer.team'|trans }}</p>
+                            <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-style:italic;color:#5c4236;">{{ 'event_email.footer.team'|trans }}</p>
                         </td>
                     </tr>
 
