@@ -1,4 +1,12 @@
+{% if brand_name != 'Car Coop' %}
+<div class="d-flex flex-column align-items-center justify-content-center gap-2 mb-3">
+    <img class="tp-wordmark tp-wordmark--light" src="{{ asset('static/brand/techporch-mark-light.svg') }}" alt="TechPorch.org" height="34">
+    <img class="tp-wordmark tp-wordmark--dark" src="{{ asset('static/brand/techporch-mark-dark.svg') }}" alt="" height="34" aria-hidden="true">
+    <h3 class="mb-0">{{ brand_name }}</h3>
+</div>
+{% else %}
 <div class="d-flex align-items-center justify-content-center gap-3 mb-3">
     <img class="rounded-circle" src="{{ asset('static/default-car.png') }}" alt="" height="60" width="60">
     <h3 class="mb-0">Car Coop</h3>
 </div>
+{% endif %}

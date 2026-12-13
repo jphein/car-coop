@@ -547,6 +547,7 @@ user:
   locale: Language
   theme:
     label: Theme
+    auto: Follow my device (light or dark)
     light: Colorful light
     dark: Colorful dark
     classic: Classic

@@ -1,0 +1,14 @@
+{# Favicons and the theme boot script. "auto" follows the device's light/dark setting (applied here, before paint). #}
+<link rel="icon" href="{{ asset('static/brand/favicon.svg') }}" type="image/svg+xml">
+<link rel="icon" href="{{ asset('static/brand/favicon-32.png') }}" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="{{ asset('static/brand/apple-touch-icon.png') }}">
+<script>
+(function () {
+    var d = document.documentElement;
+    if (d.getAttribute('data-theme') !== 'auto') { return; }
+    var m = window.matchMedia('(prefers-color-scheme: dark)');
+    function apply() { d.setAttribute('data-theme', m.matches ? 'dark' : 'light'); }
+    apply();
+    if (m.addEventListener) { m.addEventListener('change', apply); }
+})();
+</script>

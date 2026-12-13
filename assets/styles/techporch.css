@@ -1,0 +1,140 @@
+/* TechPorch Car Share: the TechPorch look for Car Coop. Loaded AFTER every other stylesheet (see templates/_brand_head.html.twig).
+   - Points Car Coop's own --cc-* tokens and Bootstrap's --bs-* ones at the TechPorch palette
+     (techporch.org styles/global.css --te-* tokens, brand/techporch/).
+   - techporch.generated.css (scripts/gen-techporch-overrides.py) recolours the hard-coded pinks and purples.
+   - The "classic" theme is left as upstream made it.
+   Contrast (computed, WCAG): white on #0f766e 5.5:1; #2c1f1a on #faf8f5 15.0:1; muted #5c4236 on #faf8f5 8.7:1;
+   dark #f0ebe5 on #1a1412 15.4:1; dark links #5eead4 on #231c17 11.4:1. */
+
+@font-face {
+    font-family: 'DM Sans';
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+    src: url('../static/fonts/dm-sans-latin.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Fraunces';
+    font-weight: 600 700;
+    font-style: normal;
+    font-display: swap;
+    src: url('../static/fonts/fraunces-latin.woff2') format('woff2');
+}
+
+/* light, auto (before it is resolved) and anything unknown; "classic" and "dark" keep their own blocks */
+html:root:not([data-theme='dark']):not([data-theme='classic']) {
+    --cc-navy: #0b5e5a;
+    --cc-navy-dark: #0a4f4b;
+    --cc-accent: #14b8a6;
+    --cc-accent-dark: #0b5e5a;
+    --cc-primary: #0f766e;
+    --cc-primary-dark: #0b5e5a;
+    --cc-bg: #faf8f5;
+    --cc-bg-alt: #f3efe9;
+    --cc-surface: #ffffff;
+    --cc-surface-soft: #f0ebe5;
+    --cc-border: #e0d6cc;
+    --cc-border-strong: #c4b5a8;
+    --cc-text: #2c1f1a;
+    --cc-text-muted: #5c4236;
+    --cc-danger: #be123c;
+    --cc-warning: #b45309;
+    --cc-success: #166534;
+    --cc-shadow-sm: 0 1px 2px rgba(44, 31, 26, 0.08);
+    --cc-shadow: 0 8px 24px rgba(44, 31, 26, 0.08), 0 2px 6px rgba(44, 31, 26, 0.06);
+    --cc-shadow-md: 0 14px 34px rgba(44, 31, 26, 0.12), 0 3px 10px rgba(44, 31, 26, 0.08);
+    --cc-link: #0b5e5a;
+    --cc-chart-1: #0f766e;
+    --cc-chart-2: #d97706;
+    --cc-chart-3: #5c4236;
+    --cc-font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --cc-font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+    --bs-primary: #0f766e;
+    --bs-primary-rgb: 15, 118, 110;
+    --bs-link-color: var(--cc-link);
+    --bs-link-hover-color: #08403d;
+    --bs-body-font-family: var(--cc-font-body);
+}
+
+html:root[data-theme='dark'] {
+    --cc-navy: #0f3f3c;
+    --cc-navy-dark: #0a2c2a;
+    --cc-accent: #5eead4;
+    --cc-accent-dark: #99f6e4;
+    --cc-primary: #0f766e; /* filled buttons stay this: white on #14b8a6 is only 2.5:1 */
+    --cc-primary-dark: #14b8a6;
+    --cc-bg: #1a1412;
+    --cc-bg-alt: #140e0c;
+    --cc-surface: #231c17;
+    --cc-surface-soft: #2c1f1a;
+    --cc-border: #3d2e26;
+    --cc-border-strong: #5c4236;
+    --cc-text: #f0ebe5;
+    --cc-text-muted: #c4b5a8;
+    --cc-danger: #fb7185;
+    --cc-warning: #fbbf24;
+    --cc-success: #4ade80;
+    --cc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.36);
+    --cc-shadow: 0 12px 28px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.24);
+    --cc-shadow-md: 0 18px 38px rgba(0, 0, 0, 0.42), 0 3px 12px rgba(0, 0, 0, 0.28);
+    --cc-link: #5eead4;
+    --cc-chart-1: #5eead4;
+    --cc-chart-2: #fbbf24;
+    --cc-chart-3: #c4b5a8;
+    --bs-primary: #0f766e;
+    --bs-link-color: var(--cc-link);
+    --bs-link-hover-color: #99f6e4;
+}
+
+html:root body {
+    background: var(--cc-bg);
+    font-family: var(--cc-font-body);
+}
+html:root h1, html:root h2, html:root h3, html:root h4, html:root h5, html:root h6,
+html:root .navbar-brand {
+    font-family: var(--cc-font-display);
+}
+html:root a:not(.btn):not(.nav-link):not(.dropdown-item):not(.navbar-brand):not(.page-link) {
+    color: var(--cc-link);
+}
+
+/* Bootstrap's own primary button (Car Coop styles only the outline ones). */
+html:root .btn-primary {
+    --bs-btn-bg: var(--cc-primary);
+    --bs-btn-border-color: var(--cc-primary);
+    --bs-btn-color: #fff;
+    --bs-btn-hover-bg: #0b5e5a;
+    --bs-btn-hover-border-color: #0b5e5a;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-active-bg: #0a4f4b;
+    --bs-btn-active-border-color: #0a4f4b;
+    --bs-btn-active-color: #fff;
+    --bs-btn-disabled-bg: var(--cc-primary);
+    --bs-btn-disabled-border-color: var(--cc-primary);
+    --bs-btn-focus-shadow-rgb: 15, 118, 110;
+}
+
+/* The TechPorch mark in the navbar and on the auth pages. */
+.tp-mark { display: inline-block; height: 28px; width: auto; vertical-align: middle; }
+.tp-wordmark { display: block; height: 34px; width: auto; max-width: 100%; }
+.tp-wordmark--dark { display: none; }
+html[data-theme='dark'] .tp-wordmark--light { display: none; }
+html[data-theme='dark'] .tp-wordmark--dark { display: block; }
+
+/* Always-visible credit footer (the upstream footer is hidden below 992 px). */
+.tp-credit {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1.25rem;
+    margin-top: 2rem;
+    padding: 0.9rem 1.25rem;
+    font-size: 0.88rem;
+    color: var(--cc-text-muted);
+    border-top: 1px solid var(--cc-border);
+    background: var(--cc-bg-alt);
+}
+.tp-credit a { color: var(--cc-link); }
+@media (max-width: 991.98px) {
+    .tp-credit { flex-direction: column; padding-bottom: 5.5rem; } /* clear the fixed bottom nav */
+}
