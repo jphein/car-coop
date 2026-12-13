@@ -22,7 +22,7 @@
                 {
                     element: '#tour-overview',
                     title: 'tour.welcome.title'|trans,
-                    description: 'tour.welcome.desc'|trans({'%carImage%': asset('static/default-car.png')}),
+                    description: 'tour.welcome.desc'|trans({'%carImage%': asset(brand_name != 'Car Coop' ? 'static/brand/default-car.png' : 'static/default-car.png')}),
                     side: 'bottom',
                 },
                 {
@@ -114,7 +114,7 @@
             {% set isActive = carData.car.id == activeCarId %}
             {% set logoUrl = carData.car.profilePicturePath
                 ? asset('/uploads/cars/' ~ carData.car.profilePicturePath)
-                : asset('static/default-car.png') %}
+                : asset(brand_name != 'Car Coop' ? 'static/brand/default-car.png' : 'static/default-car.png') %}
             <div class="accordion-item">
                 <h2 class="accordion-header" id="heading-{{ carId }}">
                     <button class="accordion-button {% if not isActive %}collapsed{% endif %}"
