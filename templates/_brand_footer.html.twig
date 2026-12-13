@@ -2,6 +2,7 @@
     <span><strong>{{ brand_name }}</strong>{% if brand_name != 'Car Coop' %}, a program of TechPorch.org{% endif %}</span>
     <span>
         {% if brand_name != 'Car Coop' %}Powered by <a href="https://github.com/haukepauke/car-coop" rel="noopener">Car Coop</a> (GPL-3.0){% else %}Car Coop (GPL-3.0){% endif %}
-        {% if source_url %} · <a href="{{ source_url }}" rel="noopener">Source</a> · <a href="{{ source_url|replace({'/tree/': '/blob/'}) ~ '/LICENSE' }}" rel="noopener">Licence</a>{% endif %}
+        {# only http(s) links: a configured javascript: URL must never become a link #}
+        {% if source_url starts with 'https://' or source_url starts with 'http://' %} · <a href="{{ source_url }}" rel="noopener">Source</a> · <a href="{{ source_url|replace({'/tree/': '/blob/'}) ~ '/LICENSE' }}" rel="noopener">Licence</a>{% endif %}
     </span>
 </div>
