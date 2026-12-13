@@ -110,6 +110,15 @@ html:root body {
 html:root button, html:root input, html:root select, html:root textarea, html:root .btn {
     font-family: inherit;
 }
+/* The outline-primary button's text was the dark fill colour in dark mode */
+html:root[data-theme='dark'] .btn-outline-primary {
+    color: var(--cc-link);
+    border-color: var(--cc-link);
+}
+html:root[data-theme='dark'] .btn-outline-primary:hover {
+    color: #0a2c2a;
+    background-color: var(--cc-link);
+}
 /* Bootstrap's accordion chevron is a dark SVG: light it in dark */
 html:root[data-theme='dark'] .accordion-button::after {
     filter: brightness(0) invert(1);
