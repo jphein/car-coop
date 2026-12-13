@@ -1,11 +1,14 @@
 // Chart.js colours from the TechPorch tokens (techporch.css), so the charts follow light/dark/auto in the browser.
-// Symfony UX Chart.js fires this event just before it draws; the server-side palette in CarChartService stays as the fallback.
-document.addEventListener('chartjs:pre-connect', (event) => {
-    const config = event.detail && event.detail.config;
-    if (!config) {
+// Symfony UX Chart.js fires chartjs:pre-connect just before it draws; the server-side palette in CarChartService stays as the
+// fallback. "classic" keeps its own palette. When the device theme flips ("auto"), connected charts are recoloured and redrawn.
+const connected = new Set();
+
+function paint(config) {
+    const root = document.documentElement;
+    if (root.getAttribute('data-theme') === 'classic') {
         return;
     }
-    const css = getComputedStyle(document.documentElement);
+    const css = getComputedStyle(root);
     const v = (name, fallback) => (css.getPropertyValue(name).trim() || fallback);
     const text = v('--cc-text', '#2c1f1a');
     const grid = v('--cc-border', '#e0d6cc');
@@ -31,4 +34,27 @@ document.addEventListener('chartjs:pre-connect', (event) => {
             scales[axis].grid = Object.assign({}, scales[axis].grid, { color: grid });
         });
     }
+}
+
+document.addEventListener('chartjs:pre-connect', (event) => {
+    if (event.detail && event.detail.config) {
+        paint(event.detail.config);
+    }
+});
+
+document.addEventListener('chartjs:connect', (event) => {
+    if (event.detail && event.detail.chart) {
+        connected.add(event.detail.chart);
+    }
+});
+
+document.addEventListener('tp:theme', () => {
+    connected.forEach((chart) => {
+        if (!chart.canvas || !chart.canvas.isConnected) {
+            connected.delete(chart);
+            return;
+        }
+        paint(chart.config);
+        chart.update();
+    });
 });
