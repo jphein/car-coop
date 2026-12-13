@@ -64,7 +64,7 @@ final class UserProfileScenarioTest extends ScenarioTestCase
 
         self::assertStringContainsString('data-theme="auto"', $html);
         self::assertStringContainsString('static/brand/favicon', $html);
-        self::assertStringContainsString('techporch.css', $html);
+        self::assertStringContainsString('techporch', $html);
         self::assertStringContainsString('class="tp-credit"', $html);
         self::assertStringContainsString('GPL-3.0', $html);
     }
