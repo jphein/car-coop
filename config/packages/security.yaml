@@ -32,6 +32,8 @@ security:
                 success_handler: lexik_jwt_authentication.handler.authentication_success
                 failure_handler: lexik_jwt_authentication.handler.authentication_failure
             jwt: ~
+            # same checks as the web login: an unverified or deactivated account gets no JWT
+            user_checker: App\Security\UserChecker
         main:
             lazy: true
             provider: app_user_provider
