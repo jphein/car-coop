@@ -29,12 +29,12 @@
                         <img id="navbar-brand-img" src="{{ asset('/uploads/cars/' ~ car.getProfilePicturePath())|imagine_filter('profile_thumb') }}" alt="" width="50"
                             height="50" class="rounded-circle d-inline-block">
                         {% else %}
-                        <img id="navbar-brand-img" src="{{ asset('static/default-car.png') }}" alt="" width="50" height="50"
+                        <img id="navbar-brand-img" src="{{ asset(brand_name != 'Car Coop' ? 'static/brand/default-car.png' : 'static/default-car.png') }}" alt="" width="50" height="50"
                             class="rounded-circle d-inline-block">
                         {% endif %}
                         <span id="navbar-brand-name">{{ car.name }}</span>
                         {% else %}
-                        {% if brand_name == 'Car Coop' %}<img id="navbar-brand-img" src="{{ asset('static/default-car.png') }}" alt="" width="50" height="50"
+                        {% if brand_name == 'Car Coop' %}<img id="navbar-brand-img" src="{{ asset(brand_name != 'Car Coop' ? 'static/brand/default-car.png' : 'static/default-car.png') }}" alt="" width="50" height="50"
                             class="rounded-circle d-inline-block">{% endif %}
                         <span id="navbar-brand-name">{{ brand_name }}</span>
                         {% endif %}
