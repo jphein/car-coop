@@ -42,18 +42,25 @@ document.addEventListener('chartjs:pre-connect', (event) => {
     }
 });
 
+// Charts whose canvas has left the page are dropped every time a new one connects, so the set cannot grow past the live charts.
+function prune() {
+    connected.forEach((chart) => {
+        if (!chart.canvas || !chart.canvas.isConnected) {
+            connected.delete(chart);
+        }
+    });
+}
+
 document.addEventListener('chartjs:connect', (event) => {
+    prune();
     if (event.detail && event.detail.chart) {
         connected.add(event.detail.chart);
     }
 });
 
 document.addEventListener('tp:theme', () => {
+    prune();
     connected.forEach((chart) => {
-        if (!chart.canvas || !chart.canvas.isConnected) {
-            connected.delete(chart);
-            return;
-        }
         paint(chart.config);
         chart.update();
     });
