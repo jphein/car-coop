@@ -3,6 +3,9 @@ twig:
     file_name_pattern: '*.twig'
     form_themes:
         - 'form/theme.html.twig'
+    globals:
+        brand_name: '%env(BRAND_NAME)%'
+        source_url: '%env(APP_SOURCE_URL)%'
 
 when@test:
     twig:

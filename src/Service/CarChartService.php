@@ -152,6 +152,8 @@ class CarChartService
     {
         $user = $this->security->getUser();
         $theme = $user instanceof User ? $user->getThemePreference() : 'light';
+        // "auto" is resolved in the browser; assets/techporch-charts.js recolours from the CSS variables.
+        $theme = 'auto' === $theme ? 'light' : $theme;
 
         return match ($theme) {
             'dark' => [

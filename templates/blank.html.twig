@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-{% set currentTheme = is_granted('IS_AUTHENTICATED_REMEMBERED') and app.user ? app.user.themePreference : 'light' %}
+{% set currentTheme = is_granted('IS_AUTHENTICATED_REMEMBERED') and app.user ? app.user.themePreference : 'auto' %}
 <html lang="{{ app.request.locale|default('en') }}" data-theme="{{ currentTheme }}">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>{% block title %}{{ 'welcome'|trans({}, 'messages') }}!{% endblock %}</title>
-        <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>⚫️</text></svg>">
+        {% include '_brand_icons.html.twig' %}
         {% block stylesheets %}
             {{ ux_controller_link_tags() }}
         {% endblock %}
@@ -13,6 +13,7 @@
         {% block javascripts %}
             {% block importmap %}{{ importmap('app') }}{% endblock %}
         {% endblock %}
+        {% include '_brand_styles.html.twig' %}
     </head>
     <body>
         <div class="container-fluid p-0">
@@ -27,6 +28,7 @@
                         </div>
                     {% endblock %}
             </main>
+            {% include '_brand_footer.html.twig' %}
         </div>
     </body>
 </html>

@@ -121,11 +121,11 @@ class UserTest extends TestCase
         $this->assertSame('test@example.com', $user->getUserIdentifier());
     }
 
-    public function testThemePreferenceDefaultsToLight(): void
+    public function testThemePreferenceDefaultsToAuto(): void
     {
         $user = $this->makeUser();
 
-        $this->assertSame('light', $user->getThemePreference());
+        $this->assertSame('auto', $user->getThemePreference());
     }
 
     public function testThemePreferenceCanBeChanged(): void
