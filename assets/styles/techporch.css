@@ -51,6 +51,12 @@ html:root:not([data-theme='dark']):not([data-theme='classic']) {
     --bs-primary-rgb: 15, 118, 110;
     --bs-link-color: var(--cc-link);
     --bs-link-hover-color: #08403d;
+    --bs-body-bg: var(--cc-surface);
+    --bs-body-color: var(--cc-text);
+    --bs-secondary-bg: var(--cc-surface-soft);
+    --bs-tertiary-bg: var(--cc-surface-soft);
+    --bs-border-color: var(--cc-border);
+    --bs-emphasis-color: var(--cc-text);
 }
 
 /* Fonts apply to every theme, "classic" included */
@@ -88,6 +94,13 @@ html:root[data-theme='dark'] {
     --bs-primary: #0f766e;
     --bs-link-color: var(--cc-link);
     --bs-link-hover-color: #99f6e4;
+    --bs-body-bg: var(--cc-surface);
+    --bs-body-color: var(--cc-text);
+    --bs-secondary-bg: var(--cc-surface-soft);
+    --bs-tertiary-bg: var(--cc-surface-soft);
+    --bs-border-color: var(--cc-border);
+    --bs-emphasis-color: var(--cc-text);
+    color-scheme: dark;
 }
 
 html:root body {
