@@ -5,6 +5,13 @@ services:
       context: .
       dockerfile: Dockerfile.prod
     restart: unless-stopped
+    # Apache starts only after the entrypoint has applied all migrations.
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "80"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
     ports:
       - "${HTTP_PORT:-80}:80"
     environment:
@@ -15,6 +22,8 @@ services:
       MAILER_FROM_EMAIL: "${MAILER_FROM_EMAIL:-noreply@example.com}"
       MAILER_FROM_NAME: "${MAILER_FROM_NAME:-Car Coop}"
       APP_HOMEPAGE_URL: "${APP_HOMEPAGE_URL:-http://localhost}"
+      BRAND_NAME: "${BRAND_NAME:-Car Coop}"
+      APP_SOURCE_URL: "${APP_SOURCE_URL:-}"
       SENTRY_DSN: "${SENTRY_DSN:-}"
       JWT_PASSPHRASE: "${JWT_PASSPHRASE}"
       JWT_SECRET_KEY: "%kernel.project_dir%/config/jwt/private.pem"
@@ -49,6 +58,8 @@ services:
       MAILER_FROM_EMAIL: "${MAILER_FROM_EMAIL:-noreply@example.com}"
       MAILER_FROM_NAME: "${MAILER_FROM_NAME:-Car Coop}"
       APP_HOMEPAGE_URL: "${APP_HOMEPAGE_URL:-http://localhost}"
+      BRAND_NAME: "${BRAND_NAME:-Car Coop}"
+      APP_SOURCE_URL: "${APP_SOURCE_URL:-}"
       SENTRY_DSN: "${SENTRY_DSN:-}"
       JWT_PASSPHRASE: "${JWT_PASSPHRASE}"
       JWT_SECRET_KEY: "%kernel.project_dir%/config/jwt/private.pem"
@@ -60,6 +71,8 @@ services:
     volumes:
       - uploads:/var/www/html/public/uploads
     depends_on:
+      app:
+        condition: service_healthy
       db:
         condition: service_healthy
     networks:

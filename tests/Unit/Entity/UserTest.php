@@ -108,8 +108,9 @@ class UserTest extends TestCase
     public function testGetRolesIncludesExtraRoles(): void
     {
         $user = $this->makeUser();
-        $user->setRoles(['ROLE_ADMIN']);
-        $this->assertContains('ROLE_ADMIN', $user->getRoles());
+        $user->setRoles(['ROLE_ADMIN', 'ROLE_OTHER']);
+        $this->assertNotContains('ROLE_ADMIN', $user->getRoles());
+        $this->assertContains('ROLE_OTHER', $user->getRoles());
         $this->assertContains('ROLE_USER', $user->getRoles());
     }
 
@@ -121,11 +122,11 @@ class UserTest extends TestCase
         $this->assertSame('test@example.com', $user->getUserIdentifier());
     }
 
-    public function testThemePreferenceDefaultsToLight(): void
+    public function testThemePreferenceDefaultsToAuto(): void
     {
         $user = $this->makeUser();
 
-        $this->assertSame('light', $user->getThemePreference());
+        $this->assertSame('auto', $user->getThemePreference());
     }
 
     public function testThemePreferenceCanBeChanged(): void
@@ -418,7 +419,7 @@ class UserTest extends TestCase
         $this->assertTrue($user->isActive());
     }
 
-    public function testIsActiveReturnsFalseWhenFirstUserTypeIsInactive(): void
+    public function testRetirementDoesNotDeactivateAccount(): void
     {
         $user = $this->makeUser();
         $ut   = new UserType();
@@ -427,6 +428,8 @@ class UserTest extends TestCase
         $ut->setActive(false);
         $user->addUserType($ut);
 
+        $this->assertTrue($user->isActive());
+        $user->deactivate();
         $this->assertFalse($user->isActive());
     }
 

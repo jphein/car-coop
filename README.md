@@ -8,7 +8,7 @@ Every user pays per distance driven. Expenses such as fuel, regular servicing, t
 
 The app can assist you with finding the right rate per kilometer/mile after you've used it for a while, creating enough trips and expenses for the app to work with.
 
-**Minimum PHP version:** 8.3. The Docker images use PHP 8.5; manual installations can use PHP 8.3 or newer. CI tests PHP 8.3 and 8.5.
+**Minimum PHP version:** 8.4. The Docker images use PHP 8.5. Manual installations can use PHP 8.4 or newer. CI tests PHP 8.4 and 8.5.
 
 ## Features
 
@@ -77,7 +77,7 @@ Optional variables:
 | `MAILER_FROM_NAME` | Sender display name for emails sent by the application |
 | `SENTRY_DSN` | Sentry DSN for error monitoring |
 | `CORS_ALLOW_ORIGIN` | Allowed origin pattern for cross-origin API clients; defaults to localhost only |
-| `SUPERADMIN` | Comma-separated list of email addresses that receive the super-admin role. Users are promoted automatically when they register or log in with a matching address. Super admins can delete inactive users and cars, which is mainly useful for cleaning up spam accounts. |
+| `SUPERADMIN` | Comma-separated list of server administrators. Each authorization check requires an active account with a verified address matching a configured entry exactly. Reload the application after changing the environment. |
 
 ### 3. Build and start
 
@@ -95,7 +95,9 @@ This will:
 ### 4. Open the app
 
 Navigate to `http://<your-server>` (or `http://localhost` if running locally).
-Register the first user — they can then be promoted to admin from the user management screen.
+Register a user and create a car. The creator joins the Crew group, which has administrator rights for that car. Everyone invited to Crew gets the same rights. Create a separate group with Admin unchecked for ordinary members.
+
+Only car administrators can manage groups, move or remove members, and invite people to admin groups. Other members can invite people to ordinary groups. Removing someone from a car preserves their account, other memberships and accounting history.
 
 ### Updating to a new version
 
@@ -104,7 +106,7 @@ git pull
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Migrations run automatically on every startup, so the database schema is always kept in sync with the new code.
+The app applies pending migrations automatically at startup. Compose waits for Apache to start before launching the Messenger worker.
 
 ### Persistent data
 
@@ -144,7 +146,7 @@ docker compose -f docker-compose.prod.yml down -v
 
 ## Manual Production Deployment (without Docker)
 
-To run the app on a VM with a web server of your choice, use PHP 8.3 or newer for the web server, CLI, and Messenger worker. PHP 8.5 is recommended. Install the PHP extensions required by Composer, plus the image and database extensions used by the app (`gd`, `intl`, `pdo_mysql`, and `imagick`).
+To run the app on a VM with a web server of your choice, use PHP 8.4 or newer for the web server, CLI, and Messenger worker. PHP 8.5 is recommended. Install the PHP extensions required by Composer, plus the image and database extensions used by the app (`gd`, `intl`, `pdo_mysql`, and `imagick`).
 
 ```bash
 deploy/manual-deploy.sh
@@ -175,7 +177,7 @@ These steps should also be run after pulling updated code.
 
 The Symfony Messenger component handles background jobs asynchronously and requires a persistent worker process. Use [Supervisor](http://supervisord.org) to manage it — an example configuration is provided in `deploy/supervisor/`.
 
-After [installing Supervisor](http://supervisord.org/installing.html), copy the config file to `/etc/supervisor/conf.d/`, update the project path, and set its PHP binary path to your installed CLI version (8.3 or newer). The example uses PHP 8.5. Then run:
+After [installing Supervisor](http://supervisord.org/installing.html), copy the config file to `/etc/supervisor/conf.d/`, update the project path, and set its PHP binary path to your installed CLI version (8.4 or newer). The example uses PHP 8.5. Then run:
 
 ```bash
 supervisorctl reread

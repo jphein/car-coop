@@ -31,7 +31,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
     public const LOCALES = ['en', 'de', 'nl', 'fr', 'es', 'pl'];
-    public const THEMES = ['light', 'dark', 'classic'];
+    public const THEMES = ['auto', 'light', 'dark', 'classic'];
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -44,6 +44,15 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[Assert\Length(max: 180)]
     #[Groups(['user:read'])]
     private $email;
+
+    #[ORM\Column(length: 180, nullable: true)]
+    private ?string $pendingEmail = null;
+
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $emailChangeNonce = null;
+
+    #[ORM\Column(options: ['default' => 0])]
+    private int $credentialVersion = 0;
 
     #[ORM\Column(type: 'string', length: 50)]
     #[Assert\NotBlank()]
@@ -69,6 +78,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     #[ORM\Column(type: 'boolean')]
     private $isVerified = false;
+
+    #[ORM\Column(options: ['default' => false])]
+    private bool $deactivated = false;
 
     #[ORM\OneToMany(mappedBy: 'fromUser', targetEntity: Payment::class, orphanRemoval: true)]
     private $paymentsMade;
@@ -112,7 +124,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     #[ORM\Column(type: 'string', length: 10)]
     #[Assert\Choice(User::THEMES)]
-    private string $themePreference = 'light';
+    private string $themePreference = 'auto';
 
     #[ORM\Column]
     private bool $showWelcomeTour = true;
@@ -145,9 +157,40 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function setEmail(string $email): self
     {
+        if ($this->email !== $email) {
+            $this->invalidateCredentials();
+        }
         $this->email = $email;
 
         return $this;
+    }
+
+    public function requestEmailChange(string $email): void
+    {
+        $this->pendingEmail = $email;
+        $this->emailChangeNonce = bin2hex(random_bytes(32));
+    }
+
+    public function getPendingEmail(): ?string
+    {
+        return $this->pendingEmail;
+    }
+
+    public function getEmailChangeNonce(): ?string
+    {
+        return $this->emailChangeNonce;
+    }
+
+    public function getCredentialVersion(): int
+    {
+        return $this->credentialVersion;
+    }
+
+    private function invalidateCredentials(): void
+    {
+        ++$this->credentialVersion;
+        $this->pendingEmail = null;
+        $this->emailChangeNonce = null;
     }
 
     public function getName(): ?string
@@ -177,7 +220,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
      */
     public function getRoles(): array
     {
-        $roles = $this->roles;
+        // Server administration now comes exclusively from SuperAdminVoter.
+        $roles = array_values(array_diff($this->roles, ['ROLE_ADMIN']));
         // guarantee every user at least has ROLE_USER
         $roles[] = 'ROLE_USER';
 
@@ -201,6 +245,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function setPassword(string $password): self
     {
+        $this->invalidateCredentials();
         $this->password = $password;
 
         return $this;
@@ -544,13 +589,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function getCar(): ?Car
     {
-        $usergroup = $this->getUserTypes()->get(0);
-
-        if (null === $usergroup) {
-            return null;
-        }
-
-        return $usergroup->getCar();
+        return $this->getCars()[0] ?? null;
     }
 
     /**
@@ -560,6 +599,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     {
         $cars = [];
         foreach ($this->getUserTypes() as $userType) {
+            if (!$userType->isActive()) {
+                continue;
+            }
             $car = $userType->getCar();
             if ($car !== null && !in_array($car, $cars, true)) {
                 $cars[] = $car;
@@ -648,23 +690,27 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function deactivate(): void
     {
-        // add usertype for deactivated users
-        foreach ($this->getCar()->getUserTypes() as $type) {
-            if (!$type->isActive()) {
-                $this->addUserType($type);
-            }
+        foreach ($this->getCars() as $car) {
+            $this->retireFrom($car);
         }
+        $this->invalidateCredentials();
+        $this->deactivated = true;
+    }
 
-        // remove all other user types
-        foreach ($this->getUserTypes() as $type) {
-            if ($type->isActive()) {
+    public function retireFrom(Car $car): void
+    {
+        foreach ($this->getUserTypes()->toArray() as $type) {
+            if ($type->getCar() === $car && $type->isActive()) {
                 $this->removeUserType($type);
             }
         }
 
-        $nUserTypes = $this->getUserTypes()->count();
-        if (1 !== $nUserTypes) {
-            throw new \Exception('Usertype misconfiguration. Expected one user type after user deactivation, found '.$nUserTypes);
+        // Preserve the link used for historical balances, even on older cars.
+        $retired = $car->getUserTypes()->findFirst(
+            static fn(int $key, UserType $type) => !$type->isActive()
+        );
+        if ($retired !== null) {
+            $this->addUserType($retired);
         }
     }
 
@@ -683,15 +729,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function isActive(): bool
     {
-        foreach ($this->getUserTypes() as $type) {
-            if ($type->isActive()) {
-                return true;
-            }
-
-            return false;
-        }
-
-        return true;
+        return !$this->deactivated;
     }
 
     public function isNotifiedOnEvents(): ?bool

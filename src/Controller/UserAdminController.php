@@ -5,12 +5,12 @@ namespace App\Controller;
 use App\Entity\Invitation;
 use App\Entity\User;
 use App\Form\InvitationEntryType;
-use App\Form\InvitationFormType;
 use App\Form\UserFormType;
 use App\Message\Event\InvitationCreatedEvent;
 use App\Message\Event\UserRemovedEvent;
 use App\Repository\InvitationRepository;
 use App\Repository\UserRepository;
+use App\Security\EmailChangeService;
 use App\Security\SecurityAuditLogger;
 use App\Service\ActiveCarService;
 use App\Service\FileUploaderService;
@@ -18,7 +18,9 @@ use App\Service\InvitationMailerService;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -42,7 +44,7 @@ class UserAdminController extends AbstractController
     #[Route('/admin/user/list', name: 'app_user_list')]
     public function list(UserRepository $userRepo, InvitationRepository $invitationRepo, ActiveCarService $activeCarService): Response
     {
-        $car = $activeCarService->getActiveCar();
+        $car = $this->getActiveCarOrDeny($activeCarService);
 
         $users = $userRepo->findByCar($car);
         $invites = $invitationRepo->findByCar($car);
@@ -58,8 +60,6 @@ class UserAdminController extends AbstractController
                 'usergroups' => $usergroups,
             ]
         );
-
-        return $this->redirectToRoute('app_car_list');
     }
 
     #[Route('/admin/user/invite/onboarding', name: 'app_user_invite_onboarding')]
@@ -76,7 +76,7 @@ class UserAdminController extends AbstractController
 
     private function handleInviteRequest(EntityManagerInterface $em, Request $request, ActiveCarService $activeCarService, MessageBusInterface $messageBus, TranslatorInterface $translator, InvitationRepository $invitationRepo, string $template, string $successRoute): Response
     {
-        $car = $activeCarService->getActiveCar();
+        $car = $this->getActiveCarOrDeny($activeCarService);
         /** @var \App\Entity\User $currentUser */
         $currentUser = $this->getUser();
         $form = $this->buildInviteForm($car, $currentUser);
@@ -108,7 +108,7 @@ class UserAdminController extends AbstractController
         return $this->createFormBuilder(['entries' => [[]]])
             ->add('entries', CollectionType::class, [
                 'entry_type'    => InvitationEntryType::class,
-                'entry_options' => ['car' => $car, 'default_locale' => $currentUser->getLocale() ?? 'en'],
+                'entry_options' => ['car' => $car, 'inviter' => $currentUser, 'default_locale' => $currentUser->getLocale() ?? 'en'],
                 'allow_add'     => true,
                 'prototype'     => true,
                 'label'         => false,
@@ -122,6 +122,10 @@ class UserAdminController extends AbstractController
         $skipped = [];
 
         foreach ($entries as $entry) {
+            $group = $entry['userType'];
+            if ($group === null || $group->getCar() !== $car || !$group->canInvite($currentUser)) {
+                throw $this->createAccessDeniedException();
+            }
             if ($invitationRepo->hasPendingForEmailAndCar($entry['email'], $car)) {
                 $skipped[] = $entry['email'];
                 continue;
@@ -133,7 +137,7 @@ class UserAdminController extends AbstractController
             $invitation->setHash(bin2hex(random_bytes(80)));
             $invitation->setCreatedAt(new DateTimeImmutable());
             $invitation->setEmail($entry['email']);
-            $invitation->setUserType($entry['userType']);
+            $invitation->setUserType($group);
 
             $em->persist($invitation);
             $em->flush();
@@ -167,6 +171,9 @@ class UserAdminController extends AbstractController
 
         /** @var User $currentUser */
         $currentUser = $this->getUser();
+        if (!$invite->isAuthorized()) {
+            throw $this->createAccessDeniedException();
+        }
         if ($currentUser->getId() !== $invite->getCreatedBy()?->getId()) {
             $securityAuditLogger->authorizationDenied('app_invite_resend', [
                 'target_invite_id' => $invite->getId(),
@@ -200,15 +207,35 @@ class UserAdminController extends AbstractController
     }
 
     #[Route('/admin/user/edit', name: 'app_user_edit')]
-    public function edit(EntityManagerInterface $em, Request $request, FileUploaderService $fileUploader, TranslatorInterface $translator): Response
+    public function edit(
+        EntityManagerInterface $em,
+        Request $request,
+        FileUploaderService $fileUploader,
+        TranslatorInterface $translator,
+        UserPasswordHasherInterface $hasher,
+        UserRepository $users,
+        EmailChangeService $changes,
+    ): Response
     {
         /** @var User */
         $user = $this->getUser();
         $form = $this->createForm(UserFormType::class, $user);
 
         $form->handleRequest($request);
+        $email = $form->get('email')->getData();
+        $changingEmail = $email !== $user->getEmail();
+        if ($form->isSubmitted() && $form->isValid() && $changingEmail) {
+            if (!$hasher->isPasswordValid($user, (string) $form->get('currentPassword')->getData())) {
+                $form->get('currentPassword')->addError(new FormError($translator->trans('email_change.wrong_password')));
+            } elseif ($users->findOneBy(['email' => $email])) {
+                $form->get('email')->addError(new FormError($translator->trans('user.email_taken', [], 'validators')));
+            }
+        }
+
         if ($form->isSubmitted() && $form->isValid()) {
-            $user = $form->getData();
+            if ($changingEmail) {
+                $user->requestEmailChange($email);
+            }
 
             /** @var UploadedFile $picture */
             $picture = $form->get('picture')->getData();
@@ -223,6 +250,12 @@ class UserAdminController extends AbstractController
             // Update session locale immediately so the UI switches language without requiring re-login
             if ($user->getLocale()) {
                 $request->getSession()->set('_locale', $user->getLocale());
+            }
+
+            if ($changingEmail) {
+                $changes->sendConfirmation($user);
+                $this->addFlash('success', $translator->trans('email_change.sent'));
+                return $this->redirectToRoute('app_user_edit');
             }
 
             $this->addFlash('success', $translator->trans('user.updated'));
@@ -346,9 +379,12 @@ class UserAdminController extends AbstractController
         TranslatorInterface $translator,
         SecurityAuditLogger $securityAuditLogger,
     ): Response {
-        $activeCar = $this->denyUnlessUserBelongsToActiveCar($activeCarService, $user);
+        $activeCar = $this->requireCarAdmin($activeCarService);
+        if (!$activeCar->hasUser($user)) {
+            throw $this->createAccessDeniedException();
+        }
 
-        if (!$this->isCsrfTokenValid('user_delete_' . $user->getId(), $request->request->get('_token'))) {
+        if (!$this->isCsrfTokenValid('user_delete_' . $activeCar->getId() . '_' . $user->getId(), $request->request->get('_token'))) {
             $securityAuditLogger->csrfFailure('app_user_delete', [
                 'target_user_id' => $user->getId(),
             ]);
@@ -370,26 +406,18 @@ class UserAdminController extends AbstractController
             return $this->redirectToRoute('app_user_list');
         }
 
-        // Capture data before deactivation/deletion changes or removes it
-        $event = new UserRemovedEvent($activeCar->getId(), $user->getName());
-
-        // Only delete users that did not add any data (trips, payments, etc.), anonymize and deactivate
-        // everyone else
-        if ($user->hasEntries()) {
-            $user->deactivate();
-            $user->anonymize();
-            $em->persist($user);
-            $em->flush();
-
-            $messageBus->dispatch($event);
-            $this->addFlash('success', $translator->trans('user.delete.has_entries'));
-        } else {
-            $em->remove($user);
-            $em->flush();
-
-            $messageBus->dispatch($event);
-            $this->addFlash('success', $translator->trans('user.deleted'));
+        $user->retireFrom($activeCar);
+        foreach ($activeCar->getUserTypes() as $group) {
+            foreach ($group->getInvitations() as $invite) {
+                if ($invite->getCreatedBy() === $user || strcasecmp($invite->getEmail(), $user->getEmail()) === 0) {
+                    $invite->setStatus('expired');
+                }
+            }
         }
+        $em->flush();
+
+        $messageBus->dispatch(new UserRemovedEvent($activeCar->getId(), $user->getName()));
+        $this->addFlash('success', $translator->trans('user.retire.success'));
 
         return $this->redirectToRoute('app_user_list');
     }

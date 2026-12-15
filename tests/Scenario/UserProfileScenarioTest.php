@@ -24,6 +24,51 @@ final class UserProfileScenarioTest extends ScenarioTestCase
         self::assertStringContainsString('data-theme="dark"', (string) $this->client->getResponse()->getContent());
     }
 
+    public function testNewUsersFollowTheDeviceThemeByDefault(): void
+    {
+        $user = $this->createUser('auto-default-scenario@test.local');
+
+        self::assertSame('auto', $user->getThemePreference());
+    }
+
+    public function testUserCanChooseToFollowTheDeviceTheme(): void
+    {
+        $user = $this->createUser('auto-theme-scenario@test.local');
+        $this->createCarMembership($user);
+
+        $this->loginThroughForm('auto-theme-scenario@test.local', 'ScenarioPass123!');
+        $this->followRedirectChain();
+
+        $crawler = $this->client->request('GET', '/admin/user/edit');
+        $form = $crawler->filterXPath('//form')->form([
+            'user_form[themePreference]' => 'dark',
+        ]);
+        $this->client->submit($form);
+        $this->followRedirectChain();
+
+        $crawler = $this->client->request('GET', '/admin/user/edit');
+        $form = $crawler->filterXPath('//form')->form([
+            'user_form[themePreference]' => 'auto',
+        ]);
+        $this->client->submit($form);
+        $this->followRedirectChain();
+
+        self::assertSame('auto', $this->reloadUser('auto-theme-scenario@test.local')->getThemePreference());
+        self::assertStringContainsString('data-theme="auto"', (string) $this->client->getResponse()->getContent());
+    }
+
+    public function testSignInPageIsBrandedAndFollowsTheDevice(): void
+    {
+        $this->client->request('GET', '/en/login');
+        $html = (string) $this->client->getResponse()->getContent();
+
+        self::assertStringContainsString('data-theme="auto"', $html);
+        self::assertStringContainsString('static/brand/favicon', $html);
+        self::assertStringContainsString('techporch', $html);
+        self::assertStringContainsString('class="tp-credit"', $html);
+        self::assertStringContainsString('GPL-3.0', $html);
+    }
+
     public function testUserCanChangeThemePreferenceToClassicFromProfile(): void
     {
         $user = $this->createUser('classic-theme-scenario@test.local');

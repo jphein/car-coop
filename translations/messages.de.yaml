@@ -104,10 +104,7 @@ tour:
       desc: |
         <p>Im Administrationsbereich pflegt ihr die Regeln eurer Fahrgemeinschaft.</p>
         <p>Dort verwaltet ihr Mitglieder, Nutzungsgruppen, Kilometerpreise, Einladungen für neue Nutzende und weitere Grundeinstellungen.</p>
-        <p>Wenn Menschen aus eurer Gemeinschaft ausscheiden, könnt ihr ihre Accounts dort deaktivieren. Die Fahrtenbuch- und Ausgabeneinträge bleiben dabei 
-        erhalten</p>
-        <p>Car Coop hat ein sehr offenes Administrationkonzept: Jedes Mitglied der Gruppe kann Änderungen vornehmen. Für das Absprechen ob alle mit den 
-        Änderungen einverstanden sind, seit ihr verantwortlich. Das kann und will euch Car Coop nicht abnehmen.</p>
+        <p>Nur Auto-Admins können Gruppen verwalten, Mitglieder verschieben oder entfernen und Personen in Admin-Gruppen einladen. Beim Entfernen bleiben das Konto, andere Mitgliedschaften, Fahrten und Ausgaben erhalten.</p>
     user:
       title: Dein Profil
       desc: | 
@@ -521,7 +518,8 @@ placeholder_free: Platzhalter (kostenlos)
 user:
   active: Aktiv
   retire:
-    short: Deaktivieren
+    short: Aus dem Auto entfernen
+    success: Mitglied aus diesem Auto entfernt.
   user: Benutzer:in
   users: Benutzer:innen
   calendar:
@@ -768,3 +766,11 @@ form:
 error:
   csrf_invalid: Ungültiges CSRF-Token.
   invalid_request: Ungültige Anfrage.
+
+email_change:
+  password: "Aktuelles Passwort (für die Änderung der E-Mail-Adresse erforderlich)"
+  wrong_password: "Das aktuelle Passwort ist falsch."
+  sent: "Wir haben einen Bestätigungslink an deine neue E-Mail-Adresse gesendet. Bis zur Bestätigung bleibt die bisherige Adresse aktiv."
+  confirm: "Neue E-Mail-Adresse bestätigen"
+  changed: "Deine E-Mail-Adresse wurde geändert. Melde dich mit der neuen Adresse an. Falls du die Änderung nicht veranlasst hast, kontaktiere die Serververwaltung."
+  invalid: "Der Link ist abgelaufen oder ungültig oder die Adresse ist bereits vergeben. Fordere in deinem Profil einen neuen Link an."

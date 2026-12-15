@@ -1,13 +1,12 @@
 <!DOCTYPE html>
-{% set currentTheme = is_granted('IS_AUTHENTICATED_REMEMBERED') and app.user ? app.user.themePreference : 'light' %}
+{% set currentTheme = is_granted('IS_AUTHENTICATED_REMEMBERED') and app.user ? app.user.themePreference : 'auto' %}
 <html lang="{{ app.request.locale|default('en') }}" data-theme="{{ currentTheme }}">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Welcome!{% endblock %}</title>
-    <link rel="icon"
-        href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>⚫️</text><text y=%221.3em%22 x=%220.2em%22 font-size=%2276%22 fill=%22%23fff%22>sf</text></svg>">
+    {% include '_brand_icons.html.twig' %}
     {% block stylesheets %}
     {{ ux_controller_link_tags() }}
     {% endblock %}
@@ -15,6 +14,7 @@
     {% block javascripts %}
     {% block importmap %}{{ importmap('app') }}{% endblock %}
     {% endblock %}
+    {% include '_brand_styles.html.twig' %}
 </head>
 
 <body>
@@ -23,19 +23,20 @@
             <nav class="navbar navbar-expand-lg fixed-top" data-bs-theme="dark">
                 <div class="container-fluid">
                     <a class="navbar-brand" href="{{ is_granted('IS_AUTHENTICATED_REMEMBERED') ? path('app_car_show') : '#' }}">
+                        {% if brand_name != 'Car Coop' %}<img class="tp-mark" src="{{ asset('static/brand/favicon.svg') }}" alt="" width="28" height="28">{% endif %}
                         {%if is_granted('IS_AUTHENTICATED_REMEMBERED') and car is defined %}
                         {% if car.profilePicturePath|default %}
                         <img id="navbar-brand-img" src="{{ asset('/uploads/cars/' ~ car.getProfilePicturePath())|imagine_filter('profile_thumb') }}" alt="" width="50"
                             height="50" class="rounded-circle d-inline-block">
                         {% else %}
-                        <img id="navbar-brand-img" src="{{ asset('static/default-car.png') }}" alt="" width="50" height="50"
+                        <img id="navbar-brand-img" src="{{ asset(brand_name != 'Car Coop' ? 'static/brand/default-car.png' : 'static/default-car.png') }}" alt="" width="50" height="50"
                             class="rounded-circle d-inline-block">
                         {% endif %}
                         <span id="navbar-brand-name">{{ car.name }}</span>
                         {% else %}
-                        <img id="navbar-brand-img" src="{{ asset('static/default-car.png') }}" alt="" width="50" height="50"
-                            class="rounded-circle d-inline-block">
-                        <span id="navbar-brand-name">Car Coop</span>
+                        {% if brand_name == 'Car Coop' %}<img id="navbar-brand-img" src="{{ asset(brand_name != 'Car Coop' ? 'static/brand/default-car.png' : 'static/default-car.png') }}" alt="" width="50" height="50"
+                            class="rounded-circle d-inline-block">{% endif %}
+                        <span id="navbar-brand-name">{{ brand_name }}</span>
                         {% endif %}
                     </a>
                     <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
@@ -74,7 +75,7 @@
                                     <li><a class="dropdown-item" href="{{ path('app_car_new') }}">{{ 'car.add'|trans }}</a></li>
                                     <li><a class="dropdown-item" href="{{ path('app_car_edit') }}">{{ 'car.manage'|trans }}</a></li>
                                     <li><a class="dropdown-item" href="{{ path('app_user_list') }}">{{ 'user.manage'|trans }}</a></li>
-                                    {% if is_granted('ROLE_ADMIN') %}
+                                    {% if is_granted('SERVER_ADMIN') %}
                                     <li><hr class="dropdown-divider"></li>
                                     <li><a class="dropdown-item" href="{{ path('app_superadmin') }}">{{ 'superadmin.title'|trans }}</a></li>
                                     {% endif %}
@@ -148,6 +149,7 @@
         <footer class="p-2 mt-5 d-none d-lg-block">
             <p>{{ 'sharing.is.caring'|trans }}!</p>
         </footer>
+        {% include '_brand_footer.html.twig' %}
     </div>
 
     {# Mobile bottom navigation — hidden on lg and above #}
