@@ -24,6 +24,7 @@ Branding and locale (not secret):
 | `SUPERADMIN` | the operator's e-mail address (see below; compose passes it through) |
 | `APP_REGISTRATION_OPEN` | `1`: open sign-up (anyone may register; the e-mail must be verified before sign-in). `0` closes it to invite-only: SUPERADMIN addresses may still register and invitations still work. The TechPorch deployment runs it open: JP chose open sign-up on 2026-12-15 |
 | `APP_BOOKINGS_ENABLED` | default `1` (on). `0` hides the booking calendar and makes its routes, API and CalDAV answer 404. The TechPorch deployment runs it ON: JP chose full features on 2026-12-15 |
+| `TRUSTED_PROXIES` | the reverse proxy's own address(es) and **nothing else**: never `0.0.0.0/0`, never a whole private range such as `10.0.0.0/8`. A listed address may set `X-Forwarded-For`; if the list is too wide any client can forge the header and walk past the per-IP sign-up and login limits. Unset (default) trusts no proxy, so every visitor shares the proxy's IP bucket |
 | `CORS_ALLOW_ORIGIN` | leave the default unless a mobile app needs it |
 
 ## First admin: no password is shipped

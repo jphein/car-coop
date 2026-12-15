@@ -10,6 +10,7 @@ use App\Repository\RefreshTokenRepository;
 use App\Repository\ResetPasswordRequestRepository;
 use App\Repository\UserRepository;
 use App\Security\EmailVerifier;
+use App\Security\MailRouteLimiter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -40,6 +41,7 @@ class RegistrationController extends AbstractController
         private readonly string $mailerFromName,
         private readonly bool $registrationOpen,
         private readonly ?string $superAdminEmails,
+        private readonly MailRouteLimiter $mailLimiter,
     ) {
         $this->emailVerifier = $emailVerifier;
     }
@@ -123,6 +125,13 @@ class RegistrationController extends AbstractController
             $form->get('email')->addError(new \Symfony\Component\Form\FormError($translator->trans('registration.closed')));
         }
 
+        // Sign-up sends a mail to an address a stranger typed: cap it per IP and per address.
+        $rateLimited = false;
+        if ($form->isSubmitted() && $form->isValid() && !$this->mailLimiter->accept($request, (string) $user->getEmail(), MailRouteLimiter::SIGNUP)) {
+            $form->get('email')->addError(new \Symfony\Component\Form\FormError($translator->trans('registration.rate_limited')));
+            $rateLimited = true;
+        }
+
         if ($form->isSubmitted() && $form->isValid()) {
             if ($this->isBotSubmission($request, $form)) {
                 return $this->redirectToRoute('app_login');
@@ -164,7 +173,7 @@ class RegistrationController extends AbstractController
 
         return $this->render('registration/register.html.twig', [
             'registrationForm' => $form->createView(),
-        ]);
+        ], $rateLimited ? new Response('', Response::HTTP_TOO_MANY_REQUESTS) : null);
     }
 
     // Invitations are deliberately NOT closed by APP_REGISTRATION_OPEN=0: invite-only means exactly this route.
@@ -340,7 +349,10 @@ class RegistrationController extends AbstractController
         $email = $request->request->get('email', '');
         $user = $userRepository->findOneBy(['email' => $email]);
 
-        if ($user && !$user->isVerified()) {
+        // Over the cap: send nothing but answer exactly as for any other address (no oracle).
+        $allowed = $this->mailLimiter->accept($request, (string) $email, MailRouteLimiter::VERIFY);
+
+        if ($allowed && $user && !$user->isVerified()) {
             $this->emailVerifier->sendEmailConfirmation(
                 'app_verify_email',
                 $user,
