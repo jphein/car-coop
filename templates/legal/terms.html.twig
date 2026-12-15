@@ -1,0 +1,31 @@
+{% extends 'blank.html.twig' %}
+{% block title %}Terms of use · {{ brand_name }}{% endblock %}
+{% block content_body %}
+<div class="col-12 col-lg-8 mx-auto">
+    <p class="alert alert-warning"><strong>Draft, not legal advice.</strong> This text is waiting for review by the hosting organisation's counsel.</p>
+    <h1>Terms of use</h1>
+    <p>{{ brand_name }} is free software run by TechEMPOWER, a nonprofit organisation, under the TechPorch name. By creating an account you agree to the following.</p>
+    <h2>What this service is</h2>
+    <p>The service is a notebook for a group of neighbours or friends who share their own cars: a list of the cars, a calendar, a message board, and a ledger of who owes whom for fuel, charging, repairs and the like.</p>
+    <h2>What it is not</h2>
+    <ul>
+        <li>TechEMPOWER does not own, rent, lend, insure or manage any vehicle.</li>
+        <li>TechEMPOWER does not take, hold or move money. The ledger only records what members tell it; members settle up among themselves.</li>
+        <li>TechEMPOWER is not a party to any arrangement between members.</li>
+    </ul>
+    <h2>Your responsibilities</h2>
+    <ul>
+        <li>You arrange every loan of a car yourselves, with the owner's agreement.</li>
+        <li>Check that your own insurer allows the sharing before anyone drives. Cover that applies to you as an owner or driver is between you and your insurer.</li>
+        <li>You must be at least 18 years old and hold a valid licence for any vehicle you drive.</li>
+        <li>Keep your password private, and give accurate information. Do not post unlawful or abusive content.</li>
+    </ul>
+    <h2>The service itself</h2>
+    <p>The service is free and provided as it is, without warranty. It may change or stop, and we may close accounts that are abused. To the extent the law allows, TechEMPOWER is not liable for losses arising from the use of the service or from anything members do with a shared car.</p>
+    <h2>Free software</h2>
+    <p>The program is licensed under the GPL-3.0; the source is linked in the page footer.</p>
+    <h2>Contact</h2>
+    <p>hi@techempower.org</p>
+    <p><a href="{{ path('app_privacy') }}">Privacy notice</a></p>
+</div>
+{% endblock %}

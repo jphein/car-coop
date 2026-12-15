@@ -1,0 +1,5 @@
+[
+  {"name": "Nissan Leaf S 2013 (white)", "vendor": "Nissan", "make": "Leaf S, 2013, white", "mileage": 0, "unit": "mi", "currency": "USD", "fuel": "electric"},
+  {"name": "Nissan Leaf SV 2018 (black)", "vendor": "Nissan", "make": "Leaf SV, 2018, black", "mileage": 0, "unit": "mi", "currency": "USD", "fuel": "electric"},
+  {"name": "F-150 Lightning (not here yet)", "vendor": "Ford", "make": "F-150 Lightning", "mileage": 0, "unit": "mi", "currency": "USD", "fuel": "electric"}
+]

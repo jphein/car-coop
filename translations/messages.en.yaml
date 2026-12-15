@@ -588,6 +588,7 @@ update: Update
 welcome: Welcome
 calendar: Calendar
 terms:
+  agree_local: I am 18 or older and I agree to the <a href="%terms%" target="_blank">Terms of use</a> and the <a href="%privacy%" target="_blank">Privacy notice</a>
   agree: I agree to the <a href="https://car-coop.net/en/terms" target="_blank">Terms &amp; Services</a>
   must:
     agree: You need to agree to our usage terms.

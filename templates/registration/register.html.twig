@@ -158,6 +158,7 @@
             </div>
             <div class="form-check mb-2 text-start">
                 {{ form_widget(registrationForm.agreeTerms, {
+                  'label': brand_name != 'Car Coop' ? 'terms.agree_local'|trans({'%terms%': path('app_terms'), '%privacy%': path('app_privacy')}) : null,
                   'label_html': true,
                   attr: {
                     'data-registration-agree-terms': true
