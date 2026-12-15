@@ -51,6 +51,9 @@ class PublicReadinessScenarioTest extends ScenarioTestCase
         self::assertCount(1, $user->getCars());
 
         self::assertSame(1, $tester->execute(['file' => $file, '--owner' => 'nobody@example.test']));
+        $this->createUser('unverified@example.test', 'Pass12345!x', false);
+        self::assertSame(1, $tester->execute(['file' => $file, '--owner' => 'unverified@example.test']));
+        self::assertSame(0, $tester->execute(['file' => $file, '--owner' => 'owner@example.test', '--dry-run' => true]));
         unlink($file);
     }
 }

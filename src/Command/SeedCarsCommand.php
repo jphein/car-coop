@@ -16,7 +16,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
  * Creates the cars listed in a JSON file for an existing user, who becomes the admin of each car.
- * Idempotent: a car whose name the user already has is left alone. Run by hand, never on start-up.
+ * Idempotent: a car whose name the user is already a member of is left alone. Run by hand, never on start-up.
  *
  *   php bin/console app:cars:seed deploy/seed/techporch-cars.json --owner=someone@example.org [--dry-run]
  *
@@ -51,6 +51,11 @@ class SeedCarsCommand extends Command
             return Command::FAILURE;
         }
 
+        if (!$user->isVerified()) {
+            $io->error('That account has not verified its e-mail address yet.');
+            return Command::FAILURE;
+        }
+
         $rows = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
         if (!is_array($rows)) {
             $io->error('Cannot read a JSON list of cars from the file.');
@@ -74,23 +79,22 @@ class SeedCarsCommand extends Command
                 continue;
             }
 
-            $car = (new Car())
-                ->setName($name)
-                ->setVendor($row['vendor'] ?? null)
-                ->setMake($row['make'] ?? null)
-                ->setMileage((int) ($row['mileage'] ?? 0))
-                ->setMilageUnit($row['unit'] ?? 'km')
-                ->setCurrency($row['currency'] ?? 'EUR')
-                ->setFuelType($row['fuel'] ?? null);
-
-            $crew = (new UserType())->setName('Crew')->setPricePerUnit(0.0)->setAdmin(true)->setFixed(true);
-            $car->addUserType($crew);
-            $crew->addUser($user);
-            $retired = (new UserType())->setName('Retired')->setPricePerUnit(0.0)->setActive(false)->setAdmin(false)->setFixed(true);
-            $car->addUserType($retired);
-
             $io->writeln(sprintf('%s  %s', $dryRun ? 'would create' : 'created     ', $name));
             if (!$dryRun) {
+                $car = (new Car())
+                    ->setName($name)
+                    ->setVendor($row['vendor'] ?? null)
+                    ->setMake($row['make'] ?? null)
+                    ->setMileage((int) ($row['mileage'] ?? 0))
+                    ->setMilageUnit($row['unit'] ?? 'km')
+                    ->setCurrency($row['currency'] ?? 'EUR')
+                    ->setFuelType($row['fuel'] ?? null);
+
+                $crew = (new UserType())->setName('Crew')->setPricePerUnit(0.0)->setAdmin(true)->setFixed(true);
+                $car->addUserType($crew);
+                $crew->addUser($user);
+                $retired = (new UserType())->setName('Retired')->setPricePerUnit(0.0)->setActive(false)->setAdmin(false)->setFixed(true);
+                $car->addUserType($retired);
                 $this->em->persist($car);
                 $this->em->persist($crew);
                 $this->em->persist($retired);
@@ -99,7 +103,9 @@ class SeedCarsCommand extends Command
             ++$created;
         }
 
-        $this->em->flush();
+        if (!$dryRun) {
+            $this->em->flush();
+        }
         $io->success(sprintf('%d car(s) %s.', $created, $dryRun ? 'would be created' : 'created'));
 
         return Command::SUCCESS;
