@@ -39,6 +39,10 @@ After the owner has registered and verified:
 
 Idempotent: a car the owner already has (same name) is skipped. Creates 2013 white Nissan Leaf S, 2018 black Nissan Leaf SV, and "F-150 Lightning (not here yet)" (the name says so; the app has no "unavailable" flag, and nobody else is a member of that car until the owner invites them). Never part of the image start-up.
 
+## Standing rule: every fork fix goes upstream within a week
+
+Any change made here that is not TechPorch-specific gets its pull request on `haukepauke/car-coop` within seven days of merging here: one logical change per PR, no TechPorch branding, opened from JP's GitHub account. Security fixes too: the maintainers want them as normal GitHub PRs (a GitHub security advisory is fine if a fix exposes a live hole). Record each in `docs/UPSTREAM-SYNC-<date>.md` (fork commit, upstream PR number or "TechPorch-only, because ..."). The `fork-drift` check lists this fork weekly; the luna-carcoop lane owns the upstreaming.
+
 ## Readiness checklist (2026-12-15)
 
 | Item | State |
