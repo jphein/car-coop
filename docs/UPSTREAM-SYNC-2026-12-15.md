@@ -62,3 +62,21 @@ in favour of fb3347f. Pick up 627c9e9 in the same move. The rebase belongs to th
 3. The fork's API test from 623d57f (`tests/Api/AuthTest.php`, +23 lines): a regression test for upstream's own fb3347f, test-only.
 
 Already handled, so not on the list: PR 102 (importmap), fb3347f (UserChecker), and luna's planned US dates/money locale option.
+
+## Ledger: fork commit to upstream PR (updated 2026-12-15, standing rule: within a week)
+
+Upstream is `haukepauke/car-coop`; all PRs come from JP's account. Everything goes through GitHub, security fixes included (maintainers' word, 2026-12-15).
+
+| Fork change | Kind | Upstream | Status |
+|---|---|---|---|
+| 7299a3e locale option (`APP_FORMAT_LOCALE`) | feature | PR 103 | open |
+| 4bc38f3 expense total uses the car's currency | fix | PR 104 (also inside 103) | open |
+| login throttling, `6d5ebdc` symfony/rate-limiter | security hardening | PR 106 | open |
+| mail-route rate limit (sign-up, resend, reset) | security hardening | PR 107 (stacked on 106) | open |
+| blackout dates | feature | PR 109, proposal issue 108 | open |
+| 623d57f API login test for `UserChecker` | test only | PR 110 (the checker itself is upstream's fb3347f) | open |
+| `TRUSTED_PROXIES` config | hosted-deploy config | not upstreamed: ask first (no upstream consumer) | none |
+| terms/privacy, seed command, `APP_REGISTRATION_OPEN`, `APP_BOOKINGS_ENABLED`, 551a195 and the other brand commits | TechPorch/hosted-instance | not upstreamed by design (brand) or ask first (switches, seed) | none |
+| footer strip (#13) | TechPorch brand CSS | not upstreamed (brand) | n/a |
+
+Recheck all open upstream PRs Fri 2026-12-18.
