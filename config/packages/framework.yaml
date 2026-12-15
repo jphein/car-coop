@@ -23,7 +23,7 @@ framework:
     # Behind a reverse proxy set TRUSTED_PROXIES (comma list, or REMOTE_ADDR) so client IPs, and the
     # per-IP limits below and in security.yaml, see the visitor and not the proxy. Unset = unchanged.
     trusted_proxies: '%env(default::TRUSTED_PROXIES)%'
-    trusted_headers: ['x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-port', 'x-forwarded-host']
+    trusted_headers: ['x-forwarded-for', 'x-forwarded-proto']
 
     # Routes that send mail to an address a stranger typed: sign-up, resend verification, password reset.
     rate_limiter:
