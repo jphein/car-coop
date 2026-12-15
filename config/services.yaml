@@ -12,6 +12,10 @@ parameters:
     app.mailer_from_email: '%env(MAILER_FROM_EMAIL)%'
     app.mailer_from_name: '%env(MAILER_FROM_NAME)%'
     app.homepage_url: '%env(APP_HOMEPAGE_URL)%'
+    app.default_true: true
+    # Switches for hosted instances. Unset = open sign-up and the booking calendar on (upstream behaviour).
+    app.registration_open: '%env(bool:default:app.default_true:APP_REGISTRATION_OPEN)%'
+    app.bookings_enabled: '%env(bool:default:app.default_true:APP_BOOKINGS_ENABLED)%'
     app.superadmin_emails: '%env(default::SUPERADMIN)%'
     # Locale for displayed dates and money (e.g. en_US). Empty keeps the d.m.Y / "1,234.56 €" formats.
     app.format_locale: '%env(default::APP_FORMAT_LOCALE)%'
@@ -25,6 +29,7 @@ services:
         bind:
             string $homepageUrl: '%app.homepage_url%'
             string $superAdminEmails: '%app.superadmin_emails%'
+            bool $registrationOpen: '%app.registration_open%'
             string $mailerFromEmail: '%app.mailer_from_email%'
             string $mailerFromName: '%app.mailer_from_name%'
             string $kernelSecret: '%kernel.secret%'

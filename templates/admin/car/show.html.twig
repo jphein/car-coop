@@ -90,6 +90,7 @@
                 },
             ],
         } %}
+        {% set tourConfig = tourConfig|merge({steps: tourConfig.steps|filter(s => bookings_enabled or (s.desktopElement ?? '') != '#nav-calendar')}) %}
         <div id="tour-banner" class="d-none tour-banner mb-4">
             <div class="tour-banner__icon"><i class="fa-solid fa-map"></i></div>
             <div class="tour-banner__body">
@@ -219,7 +220,7 @@
                         </div>
 
                         {# ── Next bookings ── #}
-                        {% if carData.bookings|length > 0 %}
+                        {% if bookings_enabled and carData.bookings|length > 0 %}
                         <div class="row pt-4" {% if isActive %}id="tour-bookings"{% endif %}>
                             <div class="col"><h3>{{ 'car.bookings.next'|trans }}</h3></div>
                         </div>

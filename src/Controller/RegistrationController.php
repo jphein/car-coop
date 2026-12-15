@@ -38,8 +38,17 @@ class RegistrationController extends AbstractController
         private readonly LoggerInterface $logger,
         private readonly string $mailerFromEmail,
         private readonly string $mailerFromName,
+        private readonly bool $registrationOpen,
+        private readonly ?string $superAdminEmails,
     ) {
         $this->emailVerifier = $emailVerifier;
+    }
+
+    private function isSuperAdminEmail(string $email): bool
+    {
+        $emails = array_map('strtolower', preg_split('/[,\s]+/', $this->superAdminEmails ?? '', -1, PREG_SPLIT_NO_EMPTY));
+
+        return in_array(strtolower($email), $emails, true);
     }
 
     private function isBotSubmission(Request $request, \Symfony\Component\Form\FormInterface $form): bool
@@ -110,6 +119,10 @@ class RegistrationController extends AbstractController
             }
         }
 
+        if ($form->isSubmitted() && $form->isValid() && !$this->registrationOpen && !$this->isSuperAdminEmail((string) $user->getEmail())) {
+            $form->get('email')->addError(new \Symfony\Component\Form\FormError($translator->trans('registration.closed')));
+        }
+
         if ($form->isSubmitted() && $form->isValid()) {
             if ($this->isBotSubmission($request, $form)) {
                 return $this->redirectToRoute('app_login');
@@ -154,6 +167,7 @@ class RegistrationController extends AbstractController
         ]);
     }
 
+    // Invitations are deliberately NOT closed by APP_REGISTRATION_OPEN=0: invite-only means exactly this route.
     #[Route('/register/invited/{hash}', name: 'app_register_invited')]
     public function registerInvited(
         Request $request,

@@ -6,6 +6,8 @@ twig:
     globals:
         brand_name: '%env(BRAND_NAME)%'
         source_url: '%env(APP_SOURCE_URL)%'
+        registration_open: '%app.registration_open%'
+        bookings_enabled: '%app.bookings_enabled%'
 
 when@test:
     twig:
