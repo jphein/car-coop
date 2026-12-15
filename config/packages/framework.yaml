@@ -31,12 +31,12 @@ framework:
             policy: sliding_window
             limit: 20
             interval: '1 hour'
-            lock_factory: null   # no symfony/lock: a rare race may allow one extra mail, never a block
+            lock_factory: null   # no symfony/lock: parallel workers can each accept before the count lands, so a burst may exceed a cap by about the number of simultaneous requests; it never blocks anyone
         mail_address:
             policy: sliding_window
             limit: 3
             interval: '1 hour'
-            lock_factory: null   # no symfony/lock: a rare race may allow one extra mail, never a block
+            lock_factory: null   # no symfony/lock: parallel workers can each accept before the count lands, so a burst may exceed a cap by about the number of simultaneous requests; it never blocks anyone
 
     html_sanitizer:
         sanitizers:

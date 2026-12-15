@@ -35,11 +35,43 @@ final class MailRouteRateLimitScenarioTest extends ScenarioTestCase
         $request = Request::create('/', 'POST', server: ['REMOTE_ADDR' => $this->ip]);
         $a = "one-{$this->run}@test.local";
 
-        self::assertTrue($limiter->accept($request, $a));
-        self::assertTrue($limiter->accept($request, strtoupper($a) . ' '), 'case and padding do not make a new address');
-        self::assertTrue($limiter->accept($request, $a));
-        self::assertFalse($limiter->accept($request, $a));
-        self::assertTrue($limiter->accept($request, "two-{$this->run}@test.local"), 'another address from the same IP has room');
+        self::assertTrue($limiter->accept($request, $a, MailRouteLimiter::RESET));
+        self::assertTrue($limiter->accept($request, strtoupper($a) . ' ', MailRouteLimiter::RESET), 'case and padding do not make a new address');
+        self::assertTrue($limiter->accept($request, $a, MailRouteLimiter::RESET));
+        self::assertFalse($limiter->accept($request, $a, MailRouteLimiter::RESET));
+        self::assertTrue($limiter->accept($request, "two-{$this->run}@test.local", MailRouteLimiter::RESET), 'another address from the same IP has room');
+    }
+
+    public function testExhaustingOnePurposeDoesNotBlockTheOthersForTheSameAddress(): void
+    {
+        $limiter = static::getContainer()->get(MailRouteLimiter::class);
+        $request = Request::create('/', 'POST', server: ['REMOTE_ADDR' => $this->ip]);
+        $a = "purpose-{$this->run}@test.local";
+
+        for ($i = 0; $i < 3; ++$i) {
+            self::assertTrue($limiter->accept($request, $a, MailRouteLimiter::RESET));
+        }
+        self::assertFalse($limiter->accept($request, $a, MailRouteLimiter::RESET));
+        self::assertTrue($limiter->accept($request, $a, MailRouteLimiter::VERIFY), 'verification mail is a separate budget');
+    }
+
+    public function testAClientRefusedOnItsIpSpendsNoAddressBudget(): void
+    {
+        $limiter = static::getContainer()->get(MailRouteLimiter::class);
+        $blocked = Request::create('/', 'POST', server: ['REMOTE_ADDR' => $this->ip]);
+        for ($i = 0; $i < 20; ++$i) {
+            $limiter->accept($blocked, "pad-$i-{$this->run}@test.local", MailRouteLimiter::VERIFY);
+        }
+        $victim = "victim-{$this->run}@test.local";
+        for ($i = 0; $i < 10; ++$i) {
+            self::assertFalse($limiter->accept($blocked, $victim, MailRouteLimiter::RESET), 'the blocked client is refused');
+        }
+
+        // the victim, from another IP, still has the whole address budget
+        $other = Request::create('/', 'POST', server: ['REMOTE_ADDR' => '192.0.2.' . random_int(1, 254)]);
+        for ($i = 0; $i < 3; ++$i) {
+            self::assertTrue($limiter->accept($other, $victim, MailRouteLimiter::RESET), "victim request $i");
+        }
     }
 
     public function testIpBucketAllowsTwentyThenRefusesEvenForNewAddresses(): void
@@ -48,11 +80,11 @@ final class MailRouteRateLimitScenarioTest extends ScenarioTestCase
         $request = Request::create('/', 'POST', server: ['REMOTE_ADDR' => $this->ip]);
 
         for ($i = 0; $i < 20; ++$i) {
-            self::assertTrue($limiter->accept($request, "ip-$i-{$this->run}@test.local"), "request $i");
+            self::assertTrue($limiter->accept($request, "ip-$i-{$this->run}@test.local", MailRouteLimiter::VERIFY), "request $i");
         }
-        self::assertFalse($limiter->accept($request, "fresh-{$this->run}@test.local"));
+        self::assertFalse($limiter->accept($request, "fresh-{$this->run}@test.local", MailRouteLimiter::VERIFY));
         $other = Request::create('/', 'POST', server: ['REMOTE_ADDR' => '192.0.2.' . random_int(1, 254)]);
-        self::assertTrue($limiter->accept($other, "fresh-{$this->run}@test.local"), 'a different client is unaffected');
+        self::assertTrue($limiter->accept($other, "fresh-{$this->run}@test.local", MailRouteLimiter::VERIFY), 'a different client is unaffected');
     }
 
     public function testResendVerificationStopsMailingAfterThreeRequestsForOneAddress(): void
@@ -149,7 +181,7 @@ final class MailRouteRateLimitScenarioTest extends ScenarioTestCase
         $limiter = static::getContainer()->get(MailRouteLimiter::class);
         $request = Request::create('/', 'POST', server: ['REMOTE_ADDR' => $this->ip]);
         for ($i = 0; $i < 20; ++$i) {
-            $limiter->accept($request, "burn-$i-{$this->run}@test.local");
+            $limiter->accept($request, "burn-$i-{$this->run}@test.local", MailRouteLimiter::VERIFY);
         }
     }
 }

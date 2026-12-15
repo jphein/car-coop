@@ -127,7 +127,7 @@ class RegistrationController extends AbstractController
 
         // Sign-up sends a mail to an address a stranger typed: cap it per IP and per address.
         $rateLimited = false;
-        if ($form->isSubmitted() && $form->isValid() && !$this->mailLimiter->accept($request, (string) $user->getEmail())) {
+        if ($form->isSubmitted() && $form->isValid() && !$this->mailLimiter->accept($request, (string) $user->getEmail(), MailRouteLimiter::SIGNUP)) {
             $form->get('email')->addError(new \Symfony\Component\Form\FormError($translator->trans('registration.rate_limited')));
             $rateLimited = true;
         }
@@ -350,7 +350,7 @@ class RegistrationController extends AbstractController
         $user = $userRepository->findOneBy(['email' => $email]);
 
         // Over the cap: send nothing but answer exactly as for any other address (no oracle).
-        $allowed = $this->mailLimiter->accept($request, (string) $email);
+        $allowed = $this->mailLimiter->accept($request, (string) $email, MailRouteLimiter::VERIFY);
 
         if ($allowed && $user && !$user->isVerified()) {
             $this->emailVerifier->sendEmailConfirmation(

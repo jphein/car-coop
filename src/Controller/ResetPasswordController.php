@@ -174,7 +174,7 @@ class ResetPasswordController extends AbstractController
 
         // Over the cap: send nothing, answer exactly as for an unknown address. Checked first so an
         // existing and a missing address consume the same budget.
-        $allowed = $this->mailLimiter->accept($request, $emailFormData);
+        $allowed = $this->mailLimiter->accept($request, $emailFormData, MailRouteLimiter::RESET);
 
         // Do not reveal whether a user account was found or not.
         if (!$allowed || !$user) {
