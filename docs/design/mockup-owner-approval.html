@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Coop: owner approval and blackout dates (mockup)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Cpath d='M6 19l2-6h16l2 6v5h-3v-2H9v2H6z' fill='white'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f5f6f8;--surface:#fff;--ink:#16181d;--muted:#5b6270;--line:#d9dde4;--accent:#2563eb;--accent-ink:#fff;--ok:#15803d;--ok-bg:#dcfce7;--wait:#a16207;--wait-bg:#fef3c7;--no:#b91c1c;--no-bg:#fee2e2;--hatch:#e5e7eb}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1115;--surface:#181b22;--ink:#e8eaee;--muted:#9aa2b1;--line:#2b303b;--accent:#6ea0ff;--accent-ink:#0b1020;--ok:#4ade80;--ok-bg:#12351f;--wait:#fbbf24;--wait-bg:#3a2d0c;--no:#f87171;--no-bg:#3a1517;--hatch:#2a2f3a}}
+:root[data-theme=dark]{--bg:#0f1115;--surface:#181b22;--ink:#e8eaee;--muted:#9aa2b1;--line:#2b303b;--accent:#6ea0ff;--accent-ink:#0b1020;--ok:#4ade80;--ok-bg:#12351f;--wait:#fbbf24;--wait-bg:#3a2d0c;--no:#f87171;--no-bg:#3a1517;--hatch:#2a2f3a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:16px}
+h1{font-size:1.25rem;margin:0 0 4px}
+.lede{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.grid{display:grid;gap:16px;grid-template-columns:1fr}
+@media (min-width:900px){.grid{grid-template-columns:repeat(3,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:1rem;margin:0 0 2px}
+.tag{display:inline-block;font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+.field{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;min-height:44px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+button,.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.danger{color:var(--no)}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+.item{border-top:1px solid var(--line);padding:12px 0}
+.item:first-of-type{border-top:0}
+.item .t{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.item .who{font-weight:600}
+.pill{font-size:.75rem;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.wait{background:var(--wait-bg);color:var(--wait)}.pill.no{background:var(--no-bg);color:var(--no)}
+.actions{display:flex;gap:8px;margin-top:8px}.actions>*{flex:1}
+.switch{display:flex;gap:12px;align-items:flex-start;padding:10px 0}
+.switch input{width:22px;height:22px;margin-top:2px;accent-color:var(--accent)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:12px 0 4px;font-size:.78rem;text-align:center}
+.cal b{color:var(--muted);font-weight:500}
+.cal span{padding:8px 0;border-radius:6px;background:var(--bg);border:1px solid var(--line)}
+.cal .bo{background:repeating-linear-gradient(45deg,var(--hatch),var(--hatch) 4px,transparent 4px,transparent 8px);color:var(--muted)}
+.cal .rq{background:var(--wait-bg);color:var(--wait);border-color:transparent}
+.cal .fx{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.78rem;color:var(--muted);margin-top:6px}
+.err{background:var(--no-bg);color:var(--no);border-radius:8px;padding:8px 10px;font-size:.85rem;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Owner approval and blackout dates</h1>
+  <p class="lede">Mockup for the proposal in <code>owner-approval-and-blackouts.md</code>. Three screens: a member's request, the admin's queue, the car settings. Both controls are off by default.</p>
+  <div class="grid">
+
+    <section class="card" aria-labelledby="s1">
+      <span class="tag">Member &middot; Booking page</span>
+      <h2 id="s1">Request the Leaf</h2>
+      <label for="f1">From</label>
+      <div class="row"><input id="f1" class="field" value="Sat 19 Dec, 09:00"><input class="field" value="Sat 19 Dec, 17:00" aria-label="Until"></div>
+      <label for="f2">Note for the owner</label>
+      <input id="f2" class="field" value="Moving a sofa, back by 5">
+      <div class="err" role="alert">The car is not available then: Owner away (24 Dec to 2 Jan).</div>
+      <p class="note">With approval on, the button says <b>Request</b>, not <b>Book</b>.</p>
+      <div class="actions"><button class="primary">Request this slot</button></div>
+
+      <div style="margin-top:18px"><span class="tag">My bookings</span></div>
+      <div class="item"><div class="t"><span class="who">Sat 12 Dec, 10:00&ndash;14:00</span><span class="pill ok">Approved</span></div></div>
+      <div class="item"><div class="t"><span class="who">Fri 18 Dec, 18:00&ndash;22:00</span><span class="pill wait">Waiting for approval</span></div></div>
+      <div class="item"><div class="t"><span class="who">Sun 6 Dec, 09:00&ndash;12:00</span><span class="pill no">Declined</span></div><p class="note">Owner: Service day, sorry.</p></div>
+    </section>
+
+    <section class="card" aria-labelledby="s2">
+      <span class="tag">Admin &middot; Booking page</span>
+      <h2 id="s2">Requests <span class="pill wait">2</span></h2>
+      <div class="item">
+        <div class="t"><span class="who">Maria</span><span class="pill wait">Requested</span></div>
+        <div class="note" style="margin-top:2px">Fri 18 Dec, 18:00&ndash;22:00 &middot; Leaf S</div>
+        <div class="note">&ldquo;Dinner across town.&rdquo;</div>
+        <label for="d1">Reply (optional)</label>
+        <input id="d1" class="field" placeholder="Shown to Maria if you decline">
+        <div class="actions"><button class="primary">Approve</button><button class="danger">Decline</button></div>
+      </div>
+      <div class="item">
+        <div class="t"><span class="who">Tom</span><span class="pill wait">Requested</span></div>
+        <div class="note" style="margin-top:2px">Sat 19 Dec, 09:00&ndash;17:00 &middot; Leaf S</div>
+        <div class="note">&ldquo;Moving a sofa, back by 5.&rdquo;</div>
+        <div class="actions"><button class="primary">Approve</button><button class="danger">Decline</button></div>
+      </div>
+      <p class="note">A requested slot already blocks the calendar, so two people cannot request the same time. Declining frees it. Your own bookings are approved straight away.</p>
+    </section>
+
+    <section class="card" aria-labelledby="s3">
+      <span class="tag">Admin &middot; Car settings</span>
+      <h2 id="s3">Bookings</h2>
+      <div class="switch">
+        <input type="checkbox" id="ap" checked>
+        <label for="ap" style="margin:0;color:var(--ink)"><b>New bookings need my approval</b><br><span class="note">Members send a request; you approve or decline. Admins are exempt. Off = today's behaviour.</span></label>
+      </div>
+
+      <div style="margin-top:12px"><span class="tag">Not available</span></div>
+      <div class="item"><div class="t"><span class="who">24 Dec &ndash; 2 Jan</span><button class="danger" style="min-height:36px">Remove</button></div><p class="note">Owner away</p></div>
+      <div class="item"><div class="t"><span class="who">11 Jan &ndash; 11 Jan</span><button class="danger" style="min-height:36px">Remove</button></div><p class="note">Winter tyres</p></div>
+      <label for="b1">Add a period</label>
+      <div class="row"><input id="b1" class="field" value="20 Jan"><input class="field" value="22 Jan" aria-label="Until"></div>
+      <label for="b2">Reason (optional)</label>
+      <input id="b2" class="field" placeholder="Shown to members who try to book">
+      <p class="note">Saving shows how many existing bookings overlap; you decide what to do with them.</p>
+      <div class="actions"><button class="primary">Add period</button></div>
+
+      <div class="cal" aria-label="December preview">
+        <b>M</b><b>T</b><b>W</b><b>T</b><b>F</b><b>S</b><b>S</b>
+        <span>14</span><span>15</span><span>16</span><span>17</span><span class="rq">18</span><span class="rq">19</span><span>20</span>
+        <span>21</span><span>22</span><span>23</span><span class="bo">24</span><span class="bo">25</span><span class="bo">26</span><span class="bo">27</span>
+      </div>
+      <div class="legend"><span>&#9632; hatched: not available</span><span>&#9632; amber: requested</span><span>&#9632; green: approved</span></div>
+    </section>
+
+  </div>
+</div>
+<script>
+try{var t=new URLSearchParams(location.search).get('theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}
+</script>
+</body>
+</html>
