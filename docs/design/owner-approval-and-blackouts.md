@@ -1,7 +1,7 @@
 # Owner approval and blackout dates: design note
 
 Status: **proposal, nothing built** (2026-12-15). Mockup: `mockup-owner-approval.html` next to this file
-(`?theme=dark|light`, any width; checked at 390 and 1200 px).
+(`?theme=dark|light`, any width; screenshots in `shots/`: 390 and 1200 px, dark and light).
 
 ## Why
 
