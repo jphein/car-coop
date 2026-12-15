@@ -31,10 +31,12 @@ framework:
             policy: sliding_window
             limit: 20
             interval: '1 hour'
+            lock_factory: null   # no symfony/lock: a rare race may allow one extra mail, never a block
         mail_address:
             policy: sliding_window
             limit: 3
             interval: '1 hour'
+            lock_factory: null   # no symfony/lock: a rare race may allow one extra mail, never a block
 
     html_sanitizer:
         sanitizers:
