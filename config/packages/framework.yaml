@@ -51,9 +51,5 @@ framework:
 when@test:
     framework:
         test: true
-        cache:
-            pools:
-                cache.rate_limiter:
-                    adapter: cache.adapter.array
         session:
             storage_factory_id: session.storage.factory.mock_file
