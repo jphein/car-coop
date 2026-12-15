@@ -103,7 +103,7 @@ html:root[data-theme='dark'] {
     color-scheme: dark;
 }
 
-html:root body {
+html:root, html:root body {
     background: var(--cc-bg);
     font-family: var(--cc-font-body);
 }
@@ -169,6 +169,8 @@ html[data-theme='dark'] .tp-wordmark--dark { display: block; }
     justify-content: space-between;
     gap: 0.25rem 1.25rem;
     margin-top: 2rem;
+    /* full-bleed: cancel the .container-fluid gutter so no page-coloured strip frames the bar */
+    margin-inline: calc(var(--bs-gutter-x, 1.5rem) * -0.5);
     padding: 0.9rem 1.25rem;
     font-size: 0.88rem;
     color: var(--cc-text-muted);
