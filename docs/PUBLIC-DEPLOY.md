@@ -22,7 +22,7 @@ Branding and locale (not secret):
 | `APP_SOURCE_URL` | `https://github.com/jphein/car-coop` (GPL source link in the footer) |
 | `APP_FORMAT_LOCALE` | `en_US` (m/d/Y dates, `$1,234.56`) |
 | `SUPERADMIN` | the operator's e-mail address (see below; compose passes it through) |
-| `APP_REGISTRATION_OPEN` | `0`: invite-only (SUPERADMIN addresses may still register; invitations still work) |
+| `APP_REGISTRATION_OPEN` | `1`: open sign-up (anyone may register; the e-mail must be verified before sign-in). `0` closes it to invite-only: SUPERADMIN addresses may still register and invitations still work. The TechPorch deployment runs it open: JP chose open sign-up on 2026-12-15 |
 | `APP_BOOKINGS_ENABLED` | default `1` (on). `0` hides the booking calendar and makes its routes, API and CalDAV answer 404. The TechPorch deployment runs it ON: JP chose full features on 2026-12-15 |
 | `CORS_ALLOW_ORIGIN` | leave the default unless a mobile app needs it |
 
@@ -49,6 +49,6 @@ Idempotent: a car the owner already has (same name) is skipped. Creates 2013 whi
 | E-mail verification before sign-in | upstream, enforced by `UserChecker` on web and API |
 | 2FA | **no**, the app has none; not built |
 | Group isolation (one car = one group; every `/admin` route scoped to the active car, plus ownership checks) | upstream scenario tests cover it (`AdminRouteScope`, `MembershipAuthorization`, `RecordAuthorization`); not independently re-tested with two live groups |
-| Open sign-up | on (upstream default). Needs JP's yes if he wants invite-only instead |
+| Open sign-up | **on** (JP 2026-12-15). Anti-spam today: e-mail verification before sign-in, a hidden honeypot field, a 3-second minimum form time, login throttling. **Not there:** a rate limit on the register, resend-verification and password-reset routes (each sends mail), and no CAPTCHA. Planned: per-IP limiter on those three routes |
 | Seed of the three cars | command + data file, tested |
 | Booking, payments, insurance | the app has a booking calendar and a cost ledger; the legal memo v1 assumed listings and who-owes-whom only, but JP chose full features on 2026-12-15, so the calendar is ON and the memo needs a calendar section before the public launch. The switch above hides it again if that must wait |
