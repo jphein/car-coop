@@ -5,4 +5,5 @@
         {# only http(s) links: a configured javascript: URL must never become a link #}
         {% if source_url starts with 'https://' or source_url starts with 'http://' %} · <a href="{{ source_url }}" rel="noopener">Source</a> · <a href="{{ source_url|replace({'/tree/': '/blob/'}) ~ '/LICENSE' }}" rel="noopener">Licence</a>{% endif %}
     </span>
+    {% if brand_name != 'Car Coop' %}<span><a href="{{ path('app_terms') }}">Terms</a> · <a href="{{ path('app_privacy') }}">Privacy</a></span>{% endif %}
 </div>

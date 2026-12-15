@@ -1,0 +1,25 @@
+{% extends 'blank.html.twig' %}
+{% block title %}Privacy notice · {{ brand_name }}{% endblock %}
+{% block content_body %}
+<div class="col-12 col-lg-8 mx-auto">
+    <p class="alert alert-warning"><strong>Draft, not legal advice.</strong> This text is waiting for review by the hosting organisation's counsel.</p>
+    <h1>Privacy notice</h1>
+    <h2>What we store</h2>
+    <p>Your name and e-mail address, your password (stored only as a hash), the cars, trips, expenses, payments, bookings, messages and files you or your group add, and your settings.</p>
+    <h2>Who sees it</h2>
+    <p>The members of the groups you belong to see what you add to those groups. Nobody outside a group sees it. We do not sell or share your data, and we show no advertising.</p>
+    <h2>Cookies</h2>
+    <p>Only the cookies that keep you signed in (a session cookie, and a longer one if you choose to stay signed in). No tracking or analytics cookies.</p>
+    <h2>E-mail</h2>
+    <p>We send the messages the service needs: confirmation of your address, password reset, invitations, and notifications you can switch off in your profile.</p>
+    <h2>Where it runs</h2>
+    <p>On servers of Amazon Web Services in the United States (California). Backups are kept encrypted in the same account.</p>
+    <h2>Your rights</h2>
+    <p>You can change or delete your data in the app, and you can ask us to delete your account and everything tied to it by writing to hi@techempower.org.</p>
+    <h2>Children</h2>
+    <p>The service is not for anyone under 18.</p>
+    <h2>Contact</h2>
+    <p>TechEMPOWER, hi@techempower.org</p>
+    <p><a href="{{ path('app_terms') }}">Terms of use</a></p>
+</div>
+{% endblock %}
