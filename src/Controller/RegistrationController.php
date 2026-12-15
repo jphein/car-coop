@@ -120,7 +120,7 @@ class RegistrationController extends AbstractController
         }
 
         if ($form->isSubmitted() && $form->isValid() && !$this->registrationOpen && !$this->isSuperAdminEmail((string) $user->getEmail())) {
-            $form->addError(new \Symfony\Component\Form\FormError($translator->trans('registration.closed')));
+            $form->get('email')->addError(new \Symfony\Component\Form\FormError($translator->trans('registration.closed')));
         }
 
         if ($form->isSubmitted() && $form->isValid()) {
