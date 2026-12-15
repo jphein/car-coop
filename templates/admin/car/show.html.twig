@@ -44,12 +44,12 @@
                     title: 'tour.nav.messages.title'|trans,
                     description: 'tour.nav.messages.desc'|trans,
                 },
-                {% if bookings_enabled %}{
+                {
                     desktopElement: '#nav-calendar',
                     mobileElement: '#mobile-nav-calendar',
                     title: 'tour.nav.calendar.title'|trans,
                     description: 'tour.nav.calendar.desc'|trans,
-                },{% endif %}
+                },
                 {
                     desktopElement: '#nav-trips',
                     mobileElement: '#mobile-nav-trips',
@@ -90,6 +90,7 @@
                 },
             ],
         } %}
+        {% set tourConfig = tourConfig|merge({steps: tourConfig.steps|filter(s => bookings_enabled or (s.desktopElement ?? '') != '#nav-calendar')}) %}
         <div id="tour-banner" class="d-none tour-banner mb-4">
             <div class="tour-banner__icon"><i class="fa-solid fa-map"></i></div>
             <div class="tour-banner__body">
