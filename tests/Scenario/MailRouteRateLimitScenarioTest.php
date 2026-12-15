@@ -128,7 +128,7 @@ final class MailRouteRateLimitScenarioTest extends ScenarioTestCase
 
         $crawler = $this->client->request('GET', '/register/check-email');
 
-        return (string) $crawler->filter('form[action="/register/resend-verification"] input[name=_token]')->attr('value');
+        return (string) $crawler->filterXPath('//form[@action="/register/resend-verification"]//input[@name="_token"]')->attr('value');
     }
 
     private function exhaustIpBucketOfTheTestClient(): void

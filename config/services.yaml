@@ -87,4 +87,5 @@ services:
 when@test:
     services:
         App\Security\MailRouteLimiter:
+            autowire: true
             public: true
