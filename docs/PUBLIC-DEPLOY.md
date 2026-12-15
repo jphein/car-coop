@@ -23,7 +23,7 @@ Branding and locale (not secret):
 | `APP_FORMAT_LOCALE` | `en_US` (m/d/Y dates, `$1,234.56`) |
 | `SUPERADMIN` | the operator's e-mail address (see below; compose passes it through) |
 | `APP_REGISTRATION_OPEN` | `0`: invite-only (SUPERADMIN addresses may still register; invitations still work) |
-| `APP_BOOKINGS_ENABLED` | `0`: booking calendar hidden and its routes, API and CalDAV answer 404 |
+| `APP_BOOKINGS_ENABLED` | default `1` (on). `0` hides the booking calendar and makes its routes, API and CalDAV answer 404. The TechPorch deployment runs it ON: JP chose full features on 2026-12-15 |
 | `CORS_ALLOW_ORIGIN` | leave the default unless a mobile app needs it |
 
 ## First admin: no password is shipped
@@ -51,4 +51,4 @@ Idempotent: a car the owner already has (same name) is skipped. Creates 2013 whi
 | Group isolation (one car = one group; every `/admin` route scoped to the active car, plus ownership checks) | upstream scenario tests cover it (`AdminRouteScope`, `MembershipAuthorization`, `RecordAuthorization`); not independently re-tested with two live groups |
 | Open sign-up | on (upstream default). Needs JP's yes if he wants invite-only instead |
 | Seed of the three cars | command + data file, tested |
-| Booking, payments, insurance | the app has a booking calendar and a cost ledger; v1 posture per the legal memo is listings and who-owes-whom only. The calendar is on; say so if it must be hidden until CORP answers |
+| Booking, payments, insurance | the app has a booking calendar and a cost ledger; the legal memo v1 assumed listings and who-owes-whom only, but JP chose full features on 2026-12-15, so the calendar is ON and the memo needs a calendar section before the public launch. The switch above hides it again if that must wait |
