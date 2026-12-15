@@ -51,9 +51,9 @@
                             <li id="nav-messages" class="nav-item d-none d-lg-block">
                                 <a class="nav-link" href="{{ path('app_message_board') }}">{{ 'messageboard.title'|trans }}</a>
                             </li>
-                            <li id="nav-calendar" class="nav-item d-none d-lg-block">
+                            {% if bookings_enabled %}<li id="nav-calendar" class="nav-item d-none d-lg-block">
                                 <a class="nav-link" href="{{ path('app_booking_show') }}">{{ 'calendar'|trans }}</a>
-                            </li>
+                            </li>{% endif %}
                             <li id="nav-trips" class="nav-item d-none d-lg-block">
                                 <a class="nav-link" href="{{ path('app_trip_list') }}">{{ 'trips.trips'|trans }}</a>
                             </li>
@@ -106,9 +106,9 @@
                             <li class="nav-item">
                                 <a class="nav-link" href="{{ path('app_login') }}">{{ 'user.login'|trans }}</a>
                             </li>
-                            <li class="nav-item">
+                            {% if registration_open %}<li class="nav-item">
                                 <a class="nav-link" href="{{ path('app_register') }}">{{ 'user.register'|trans }}</a>
-                            </li>
+                            </li>{% endif %}
                             {% endif %}
                         </ul>
                     </div>
@@ -162,11 +162,11 @@
                 <i class="fa-solid fa-comments"></i>
                 <span>{{ 'messageboard.title'|trans }}</span>
             </a>
-            <a id="mobile-nav-calendar" href="{{ path('app_booking_show') }}"
+            {% if bookings_enabled %}<a id="mobile-nav-calendar" href="{{ path('app_booking_show') }}"
                class="mobile-nav-item{% if route == 'app_booking_show' %} active{% endif %}">
                 <i class="fa-solid fa-calendar-days"></i>
                 <span>{{ 'calendar'|trans }}</span>
-            </a>
+            </a>{% endif %}
             <a id="mobile-nav-trips" href="{{ path('app_trip_list') }}"
                class="mobile-nav-item{% if route starts with 'app_trip' %} active{% endif %}">
                 <i class="fa-solid fa-route"></i>
