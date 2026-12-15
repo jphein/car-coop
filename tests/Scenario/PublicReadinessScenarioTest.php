@@ -13,7 +13,7 @@ class PublicReadinessScenarioTest extends ScenarioTestCase
         foreach (['/terms' => 'Terms of use', '/privacy' => 'Privacy notice'] as $path => $heading) {
             $this->client->request('GET', $path);
             self::assertResponseIsSuccessful();
-            self::assertSelectorTextContains('h1', $heading);
+            self::assertStringContainsString('<h1>' . $heading . '</h1>', $this->client->getResponse()->getContent());
             self::assertStringContainsString('not legal advice', $this->client->getResponse()->getContent());
         }
     }
@@ -33,11 +33,11 @@ class PublicReadinessScenarioTest extends ScenarioTestCase
 
     public function testSeedCarsIsIdempotentAndMakesTheOwnerAdmin(): void
     {
-        $user = $this->createUser('owner@example.test');
+        $this->createUser('owner@example.test');
         $file = tempnam(sys_get_temp_dir(), 'cars');
         file_put_contents($file, json_encode([['name' => 'Seed One', 'currency' => 'USD', 'unit' => 'mi', 'fuel' => 'electric']]));
 
-        $app = new Application(static::bootKernel());
+        $app = new Application(self::$kernel);
         $tester = new CommandTester($app->find('app:cars:seed'));
         for ($run = 0; $run < 2; ++$run) {
             self::assertSame(0, $tester->execute(['file' => $file, '--owner' => 'owner@example.test']));
@@ -46,7 +46,8 @@ class PublicReadinessScenarioTest extends ScenarioTestCase
         $cars = $this->em()->getRepository(Car::class)->findBy(['name' => 'Seed One']);
         self::assertCount(1, $cars);
         self::assertSame('USD', $cars[0]->getCurrency());
-        $this->em()->refresh($user);
+        $this->em()->clear();
+        $user = $this->em()->getRepository(\App\Entity\User::class)->findOneBy(['email' => 'owner@example.test']);
         self::assertCount(1, $user->getCars());
 
         self::assertSame(1, $tester->execute(['file' => $file, '--owner' => 'nobody@example.test']));
