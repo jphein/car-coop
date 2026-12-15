@@ -20,6 +20,22 @@ framework:
     php_errors:
         log: true
 
+    # Behind a reverse proxy set TRUSTED_PROXIES (comma list, or REMOTE_ADDR) so client IPs, and the
+    # per-IP limits below and in security.yaml, see the visitor and not the proxy. Unset = unchanged.
+    trusted_proxies: '%env(default::TRUSTED_PROXIES)%'
+    trusted_headers: ['x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-port', 'x-forwarded-host']
+
+    # Routes that send mail to an address a stranger typed: sign-up, resend verification, password reset.
+    rate_limiter:
+        mail_ip:
+            policy: sliding_window
+            limit: 20
+            interval: '1 hour'
+        mail_address:
+            policy: sliding_window
+            limit: 3
+            interval: '1 hour'
+
     html_sanitizer:
         sanitizers:
             message:
@@ -33,5 +49,9 @@ framework:
 when@test:
     framework:
         test: true
+        cache:
+            pools:
+                cache.rate_limiter:
+                    adapter: cache.adapter.array
         session:
             storage_factory_id: session.storage.factory.mock_file
