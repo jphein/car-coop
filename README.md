@@ -10,6 +10,12 @@ The app can assist you with finding the right rate per kilometer/mile after you'
 
 **Minimum PHP version:** 8.4. The Docker images use PHP 8.5. Manual installations can use PHP 8.4 or newer. CI tests PHP 8.4 and 8.5.
 
+## About this fork
+
+This is `jphein/car-coop`, a fork of [haukepauke/car-coop](https://github.com/haukepauke/car-coop) that runs the TechPorch car-share deployment. Everything TechPorch-specific (brand layer, legal pages) stays here.
+
+**Upstream rule:** every fix made in this fork gets its upstream pull request on `haukepauke/car-coop` within one week, one logical change per PR, with no TechPorch branding. The maintainers asked for everything, security fixes included, to come as normal GitHub pull requests (a GitHub security advisory is also fine if a fix exposes a live hole). The weekly `fork-drift` check and `docs/UPSTREAM-SYNC-*.md` track what is still fork-only.
+
 ## Features
 
 * **📅 Calendar** — book the vehicle and see when other users have upcoming reservations
