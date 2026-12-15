@@ -66,6 +66,25 @@ final class MailRouteRateLimitScenarioTest extends ScenarioTestCase
         self::assertSame(429, $status);
     }
 
+    public function testForgedForwardedForFromAnUntrustedPeerIsIgnored(): void
+    {
+        // No proxy is trusted in the test env: every request comes from 127.0.0.1 whatever X-Forwarded-For says,
+        // so rotating that header must not give each request its own per-IP bucket (cap: 20 per hour).
+        for ($i = 0; $i < 22; ++$i) {
+            $this->createUser("forge-$i@test.local", verified: false);
+        }
+
+        for ($i = 0; $i < 22; ++$i) {
+            $this->client->request('GET', '/register/check-email');
+            $this->client->request('POST', '/register/resend-verification', [
+                'email' => "forge-$i@test.local",
+                '_token' => $this->csrf('resend_verification'),
+            ], [], ['HTTP_X_FORWARDED_FOR' => "203.0.113.$i"]);
+        }
+
+        self::assertEmailCount(20);
+    }
+
     private function csrf(string $id): string
     {
         return static::getContainer()->get('security.csrf.token_manager')->getToken($id)->getValue();
