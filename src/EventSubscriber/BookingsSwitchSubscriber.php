@@ -14,7 +14,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 class BookingsSwitchSubscriber implements EventSubscriberInterface
 {
-    private const PATH = '#^/(?:[a-z]{2}/)?(?:admin/booking(?:/|$)|fc-load-events(?:/|$)|api/bookings(?:/|$|\.)|caldav(?:/|$)|\.well-known/caldav(?:/|$))#';
+    // A prefix match on the decoded path, ignoring case: no delimiter needed, so suffixes (".json", a trailing dot) are covered too.
+    private const PATH = '#^/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:admin/booking|fc-load-events|api/bookings|caldav|\.well-known/caldav)#i';
 
     public function __construct(#[Autowire('%app.bookings_enabled%')] private readonly bool $bookingsEnabled)
     {
@@ -30,7 +31,8 @@ class BookingsSwitchSubscriber implements EventSubscriberInterface
         if ($this->bookingsEnabled || !$event->isMainRequest()) {
             return;
         }
-        if (preg_match(self::PATH, $event->getRequest()->getPathInfo())) {
+        // the router matches the URL-decoded path, so the guard must as well (/%61pi/bookings)
+        if (preg_match(self::PATH, rawurldecode($event->getRequest()->getPathInfo()))) {
             throw new NotFoundHttpException();
         }
     }

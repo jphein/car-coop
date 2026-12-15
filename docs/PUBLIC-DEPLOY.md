@@ -21,7 +21,9 @@ Branding and locale (not secret):
 | `BRAND_NAME` | `TechPorch Car Share` (any value other than `Car Coop` turns on the brand layer, the footer links to Terms and Privacy, and the registration checkbox that names them) |
 | `APP_SOURCE_URL` | `https://github.com/jphein/car-coop` (GPL source link in the footer) |
 | `APP_FORMAT_LOCALE` | `en_US` (m/d/Y dates, `$1,234.56`) |
-| `SUPERADMIN` | the operator's e-mail address (see below) |
+| `SUPERADMIN` | the operator's e-mail address (see below; compose passes it through) |
+| `APP_REGISTRATION_OPEN` | `0`: invite-only (SUPERADMIN addresses may still register; invitations still work) |
+| `APP_BOOKINGS_ENABLED` | `0`: booking calendar hidden and its routes, API and CalDAV answer 404 |
 | `CORS_ALLOW_ORIGIN` | leave the default unless a mobile app needs it |
 
 ## First admin: no password is shipped

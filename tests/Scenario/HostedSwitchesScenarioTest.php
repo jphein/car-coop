@@ -50,7 +50,7 @@ class HostedSwitchesScenarioTest extends ScenarioTestCase
     {
         $this->createUser('member@example.test');
         $this->loginThroughForm('member@example.test', 'ScenarioPass123!');
-        foreach (['/admin/booking', '/admin/booking/new', '/fc-load-events', '/api/bookings', '/caldav/'] as $path) {
+        foreach (['/admin/booking', '/admin/booking/new', '/fc-load-events', '/api/bookings', '/caldav/', '/%61pi/bookings', '/ADMIN/booking', '/api/bookings.json'] as $path) {
             $this->client->request('GET', $path);
             self::assertResponseStatusCodeSame(404, $path);
         }

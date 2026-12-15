@@ -167,6 +167,7 @@ class RegistrationController extends AbstractController
         ]);
     }
 
+    // Invitations are deliberately NOT closed by APP_REGISTRATION_OPEN=0: invite-only means exactly this route.
     #[Route('/register/invited/{hash}', name: 'app_register_invited')]
     public function registerInvited(
         Request $request,
