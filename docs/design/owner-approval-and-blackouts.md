@@ -23,8 +23,14 @@ Not in scope: a pool of cars shared by one group (phase 2), per-booking prices, 
 - Switch off: nothing changes.
 - Switch on: a booking created by a non-admin member starts as `requested`; one created by an admin is `fixed` (no
   self-approval step for the owner).
-- `requested` bookings **block the slot** (the overlap check already runs on all statuses), so two people cannot both
-  request the same time. A declined booking stops blocking.
+- `requested` bookings **block the slot, with a check of their own**. Today overlaps only WARN (`BookingAdminController`
+  flashes `booking.overlap.flash` and saves anyway; CalDAV and the API do not check at all), so nothing blocks yet. New
+  class constraint `BookingSlotFree` (groups `booking:create`, `booking:update`, same shape as `BookingNotInBlackout`):
+  with approval on, a booking by a non-admin is refused when `BookingRepository::findOverlappingBookings` returns a
+  `requested` or `fixed` booking (`maybe` and `declined` do not block). It runs for the web form, `/api/bookings` and
+  CalDAV, so two people cannot both request the same time by any route. Admins are exempt (as with blackouts) and
+  keep the existing warning. A declined booking stops blocking. With approval off the check is skipped, so today's
+  warn-only behaviour is unchanged.
 - An admin sees a "Requests" list on the booking page with Approve and Decline (decline takes an optional note).
   Approve sets `fixed`; Decline sets `declined` and stores the note in a new nullable `Booking.decisionNote`.
 - Members see their own requests with state ("Waiting for approval", "Approved", "Declined: <note>").
@@ -45,8 +51,7 @@ Not in scope: a pool of cars shared by one group (phase 2), per-booking prices, 
 
 New entity `CarBlackout` (`id`, `car`, `startDate`, `endDate`, `reason` nullable): "the car is not available".
 - Admin-only CRUD under the car settings ("Not available" section), listed by date.
-- The booking overlap check (in `BookingRepository`) also checks blackouts; a blackout overlapping a *new or edited*
-  booking is a validation error ("The car is not available then: <reason>"). Existing bookings are not touched; the
+- A blackout overlapping a *new or edited* booking is a validation error (built: `BookingNotInBlackout`, PR 109) ("The car is not available then: <reason>"). Existing bookings are not touched; the
   admin is shown the clash count when saving a blackout and decides.
 - Shown on the calendar as a hatched band.
 - Admins may book through a blackout (the owner's own use); members may not.
@@ -62,7 +67,7 @@ machine), approval second. Nothing TechPorch-specific, no branding. The fork onl
 ## Tests (red first)
 
 - Approval off: bookings unchanged (existing `BookingOverlap` and `BookingEdit` scenarios stay green).
-- On: member request is `requested`; admin booking is `fixed`; a second request on the slot is refused; decline frees it;
+- On: member request is `requested`; admin booking is `fixed`; a second request on the slot is refused on web, API and CalDAV (red first: today it saves); decline frees it;
   a non-admin cannot approve (also through `/api/bookings` and CalDAV); edit by a member returns to `requested`.
 - Blackout: new or edited booking inside it is refused for a member, allowed for an admin; deleting the car deletes it.
 
