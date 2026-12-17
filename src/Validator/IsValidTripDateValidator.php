@@ -46,7 +46,7 @@ class IsValidTripDateValidator extends ConstraintValidator
 
                 if ($start < $prevEnd) {
                     $this->context->buildViolation($constraint->messageBeforePrevious)
-                        ->setParameter('{{ prevTripEndDate }}', $previousTrip->getEndDate()->format('d.m.Y'))
+                        ->setParameter('{{ prevTripEndDate }}', $previousTrip->getEndDate()->format('m/d/Y'))
                         ->atPath('startDate')
                         ->addViolation();
                 }
