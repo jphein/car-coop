@@ -179,3 +179,7 @@ html[data-theme='dark'] .tp-wordmark--dark { display: block; }
 @media (max-width: 991.98px) {
     .tp-credit { flex-direction: column; padding-bottom: 5.5rem; } /* clear the fixed bottom nav */
 }
+
+/* The html element paints the page below and around the body (overscroll, short pages), so it carries the same
+   background: otherwise a light strip shows above or below the footer in dark and warm themes. */
+html:root:not([data-theme='classic']) { background: var(--cc-bg); }

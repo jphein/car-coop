@@ -33,7 +33,7 @@
             <tbody>
                 {% for payment in pager %}
                     <tr>
-                        <td class="text-center" data-label="{{ 'date.date'|trans }}">{{ payment.date|date('d.m.Y') }}</td>
+                        <td class="text-center" data-label="{{ 'date.date'|trans }}">{{ payment.date|date('m/d/Y') }}</td>
                         <td class="text-center" data-label="{{ 'from'|trans }}">{{ payment.fromUser.name }}</td>
                         <td class="text-center" data-label="{{ 'to'|trans }}">{{ payment.toUser.name }}</td>
                         <td class="text-center" data-label="{{ 'amount'|trans }}">{{ payment.amount|format_currency(car.currency, locale=app.user.locale)}}</td>

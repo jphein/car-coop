@@ -80,7 +80,7 @@
                 <tbody>
                     {% for invitation in invitations %}
                         <tr>
-                            <td data-label="{{ 'date.date'|trans }}" class="align-middle text-center">{{ invitation.createdAt|date('d.m.Y') }}</td>
+                            <td data-label="{{ 'date.date'|trans }}" class="align-middle text-center">{{ invitation.createdAt|date('m/d/Y') }}</td>
                             <td data-label="{{ 'email'|trans }}" class="align-middle text-center">{{ invitation.email }}</td>
                             <td data-label="{{ 'user.type'|trans }}" class="align-middle text-center">{{ invitation.userType }}</td>
                             <td data-label="{{ 'invitation.status'|trans }}" class="align-middle text-center">{{ invitation.status }}</td>

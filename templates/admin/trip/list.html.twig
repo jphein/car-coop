@@ -49,8 +49,8 @@
                                 <br/><span class="small">({{ 'author'|trans }}: {{ trip.editor.name }})</span>
                             {% endif %}
                         </td>
-                        <td class="text-center" data-label="{{ 'date.start'|trans }}">{{ trip.startDate|date('d.m.Y') }}</td>
-                        <td class="text-center" data-label="{{ 'date.end'|trans }}">{{ trip.endDate|date('d.m.Y') }}</td>
+                        <td class="text-center" data-label="{{ 'date.start'|trans }}">{{ trip.startDate|date('m/d/Y') }}</td>
+                        <td class="text-center" data-label="{{ 'date.end'|trans }}">{{ trip.endDate|date('m/d/Y') }}</td>
                         <td class="text-center" data-label="{{ 'start'|trans }} {{ car.milageUnit }}">{{ trip.startMileage|number_format(0, ',', '.') }}</td>
                         <td class="text-center" data-label="{{ 'end'|trans }} {{ car.milageUnit }}">{{ trip.endMileAge|number_format(0, ',', '.') }}</td>
                         <td class="text-center" data-label="{{ car.milageUnit }} {{ 'trips.driven'|trans }}">{{ trip.mileage|number_format(0, ',', '.') }}</td>

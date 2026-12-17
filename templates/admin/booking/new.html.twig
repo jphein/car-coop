@@ -10,7 +10,7 @@
         <ul class="mb-0">
             {% for overlap in overlappingBookings %}
             <li>
-                {{ overlap.startDate|date('Y-m-d H:i') }} – {{ overlap.endDate|date('Y-m-d H:i') }}
+                {{ overlap.startDate|date('m/d/Y g:i A') }} – {{ overlap.endDate|date('m/d/Y g:i A') }}
                 · {{ overlap.user.name }}
                 {% if overlap.title %}
                     · {{ overlap.title }}

@@ -191,17 +191,17 @@
                             </div>
                             <div class="stat-card">
                                 <span class="stat-card__label">{{ 'car.season.spent'|trans }} {{ "now"|date("Y") }}</span>
-                                <span class="stat-card__value">{{ carData.moneySpent }} {{ carData.car.currencySymbol }}
-                                    <small class="fw-normal text-muted">({{ 'car.season.fuel'|trans }} {{ carData.moneySpentFuel }} {{ carData.car.currencySymbol }})</small>
+                                <span class="stat-card__value">{{ carData.car.currencySymbol }}{{ carData.moneySpent }}
+                                    <small class="fw-normal text-muted">({{ 'car.season.fuel'|trans }} {{ carData.car.currencySymbol }}{{ carData.moneySpentFuel }})</small>
                                 </span>
                             </div>
                             <div class="stat-card">
                                 <span class="stat-card__label">{{ 'car.costs.calculated_for_year'|trans({'%year%': 'now'|date('Y')}) }}</span>
-                                <span class="stat-card__value">{{ carData.calculatedCostsPerUnit|number_format(3, '.', ',') }} {{ carData.car.currencySymbol }} / {{ carData.car.milageUnit }}</span>
+                                <span class="stat-card__value">{{ carData.car.currencySymbol }}{{ carData.calculatedCostsPerUnit|number_format(3, '.', ',') }} / {{ carData.car.milageUnit }}</span>
                             </div>
                             <div class="stat-card">
                                 <span class="stat-card__label">{{ 'car.costs.calculated_all_years'|trans }}</span>
-                                <span class="stat-card__value">{{ carData.calculatedCostsPerUnitAllYears|number_format(3, '.', ',') }} {{ carData.car.currencySymbol }} / {{ carData.car.milageUnit }}</span>
+                                <span class="stat-card__value">{{ carData.car.currencySymbol }}{{ carData.calculatedCostsPerUnitAllYears|number_format(3, '.', ',') }} / {{ carData.car.milageUnit }}</span>
                             </div>
                             {% if carData.car.fuelType %}
                             <div class="stat-card">
@@ -237,8 +237,8 @@
                                     <tbody>
                                     {% for booking in carData.bookings %}
                                         <tr>
-                                            <td data-label="{{ 'date.start'|trans }}">{{ booking.getStartDate()|date("d.m.Y") }}</td>
-                                            <td data-label="{{ 'date.end'|trans }}">{{ booking.getEndDate()|date("d.m.Y") }}</td>
+                                            <td data-label="{{ 'date.start'|trans }}">{{ booking.getStartDate()|date("m/d/Y") }}</td>
+                                            <td data-label="{{ 'date.end'|trans }}">{{ booking.getEndDate()|date("m/d/Y") }}</td>
                                             <td data-label="{{ 'user.user'|trans }}">{{ booking.getUser().getName() }}</td>
                                             <td data-label="{{ 'booking.form.title'|trans }}">{{ booking.getTitle() }}</td>
                                             <td data-label="{{ 'booking.form.status'|trans }}">{{ booking.getStatus()|trans }}</td>

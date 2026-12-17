@@ -44,7 +44,7 @@ class CarPdfExportService
             'expenses'               => $expenses,
             'payments'               => $payments,
             'bookings'               => $bookings,
-            'exportDate'             => $now->format('d.m.Y H:i'),
+            'exportDate'             => $now->format('m/d/Y g:i A'),
             'distanceTravelled'      => $car->getDistanceTravelled($firstDayOfYear, $lastDayOfYear),
             'moneySpent'             => $car->getMoneySpent($firstDayOfYear, $lastDayOfYear),
             'moneySpentFuel'         => $car->getMoneySpent($firstDayOfYear, $lastDayOfYear, 'fuel'),
