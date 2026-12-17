@@ -168,7 +168,7 @@ html[data-theme='dark'] .tp-wordmark--dark { display: block; }
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 0.25rem 1.25rem;
-    margin-top: 2rem;
+    margin-top: 0; /* no page-coloured band above the footer */
     padding: 0.9rem 1.25rem;
     font-size: 0.88rem;
     color: var(--cc-text-muted);
@@ -177,7 +177,10 @@ html[data-theme='dark'] .tp-wordmark--dark { display: block; }
 }
 .tp-credit a { color: var(--cc-link); }
 @media (max-width: 991.98px) {
-    .tp-credit { flex-direction: column; padding-bottom: 5.5rem; } /* clear the fixed bottom nav */
+    /* The footer is the last block and clears the fixed bottom nav itself, so the body's own 64 px of bottom padding
+       (app.css) would only add a page-coloured band under it. */
+    body { padding-bottom: 0; }
+    .tp-credit { flex-direction: column; padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 }
 
 /* The html element paints the page below and around the body (overscroll, short pages), so it carries the same
