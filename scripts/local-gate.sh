@@ -2,9 +2,9 @@
 # scripts/local-gate.sh: the checks of .github/workflows/tests.yml, run on our own host in pinned containers
 # (no host PHP, no host Node). One PASS/FAIL line per stage; the exit code is the number of failed stages.
 #
-#   scripts/local-gate.sh [--src DIR] [--php "8.5 8.3"] [--only STAGE[,STAGE...]] [--keep]
+#   scripts/local-gate.sh [--src DIR] [--php "8.5 8.4"] [--only STAGE[,STAGE...]] [--keep]
 #
-# Stages, per PHP version V (the workflow's matrix is 8.3 and 8.5):
+# Stages, per PHP version V (the workflow's matrix is 8.4 and 8.5):
 #   composer-install@V   composer install, APP_ENV=test (needs the network)
 #   jwt@V                lexik:jwt:generate-keypair into a fresh temp dir (JWT_SECRET_KEY/JWT_PUBLIC_KEY point there)
 #   unit@V api@V scenario@V   bin/phpunit --testsuite Unit|Api|Scenario, run with --network none
@@ -20,7 +20,7 @@
 set -u
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-src="" phps="8.5 8.3" only="" keep=0
+src="" phps="8.5 8.4" only="" keep=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --src) src=${2:?--src needs a dir}; shift 2 ;;
@@ -36,7 +36,7 @@ command -v docker >/dev/null || { echo "local-gate: docker not found" >&2; exit 
 # Pinned images (tag for reading, digest for the pull). Bump both together.
 declare -A PHP_IMAGE=(
   [8.5]="php:8.5-cli-bookworm@sha256:a46a30aa1caf32c10565e24aba8c311842c48befea929bfe8881f4aaa6dd056d"
-  [8.3]="php:8.3-cli-bookworm@sha256:ce9d5d5e168cd2cc8348ae9d784e075bfe2a106f1755f0bb91064a22dd98db0a"
+  [8.4]="php:8.4-cli-bookworm@sha256:eec8e51a94704052a2f2bee0eac0338b2b7c232428c0a6cc5f7d3374165de4bf"
 )
 COMPOSER_IMAGE="composer:2@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646"
 NODE_IMAGE="node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e"
