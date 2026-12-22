@@ -49,11 +49,15 @@ case "$out" in *"FAIL unit@8.5"*) [ "$rc" -ge 1 ] || bad=1 ;; *) bad=1 ;; esac
 case "$out" in *"PASS composer-install@8.5"*) ;; *) bad=1; echo "planted run: composer-install did not pass, so its red proves nothing" ;; esac
 case "$out" in *"PASS jwt@8.5"*) ;; *) bad=1; echo "planted run: jwt did not pass, so its red proves nothing" ;; esac
 ul=""
-# phpunit colours its summary (ANSI escapes); match on a plain copy
+# phpunit colours its summary (ANSI escapes); match on a plain copy. phpunit.xml.dist sets testdox="true", so the
+# failure reads "Class Name (FQCN)" / " ✘ Planted failure", not Class::method; both forms are accepted, the testdox
+# one only with exactly one ✘ line in the log
 if [ -n "$kept" ] && [ -f "$kept/logs/unit-8.5.log" ]; then ul="$r/unit-8.5.plain.log"; sed 's/\x1b\[[0-9;]*m//g' "$kept/logs/unit-8.5.log" > "$ul" || ul=""; fi
 if [ -n "$ul" ] && [ -f "$ul" ] && grep -q '^FAILURES!' "$ul" && ! grep -q '^ERRORS!' "$ul" \
    && grep -Eq '^Tests: [0-9]+, Assertions: [0-9]+, Failures: 1[.,]' "$ul" && ! grep -Eq '^Tests: .*Errors: ' "$ul" \
-   && grep -q 'LocalGatePlantedRedTest::testPlantedFailure' "$ul" && grep -q 'planted by scripts/local-gate-red.sh' "$ul"; then
+   && grep -q 'planted by scripts/local-gate-red.sh' "$ul" && grep -q 'tests/Unit/LocalGatePlantedRedTest.php:[0-9]' "$ul" \
+   && { grep -q 'LocalGatePlantedRedTest::testPlantedFailure' "$ul" \
+        || { grep -qF '(App\Tests\Unit\LocalGatePlantedRed)' "$ul" && grep -q '^ ✘ Planted failure$' "$ul" && [ "$(grep -c '✘' "$ul")" = 1 ]; }; }; then
   echo "planted run: the unit log shows one assertion failure, no error: LocalGatePlantedRedTest::testPlantedFailure with its message"
 else
   bad=1; echo "planted run: the unit log does not show the planted assertion as the only failure (runs: ${#runs[@]})"
