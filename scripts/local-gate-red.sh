@@ -48,7 +48,9 @@ kept=""; [ "${#runs[@]}" = 1 ] && [ -d "${runs[0]}" ] && kept=${runs[0]}
 case "$out" in *"FAIL unit@8.5"*) [ "$rc" -ge 1 ] || bad=1 ;; *) bad=1 ;; esac
 case "$out" in *"PASS composer-install@8.5"*) ;; *) bad=1; echo "planted run: composer-install did not pass, so its red proves nothing" ;; esac
 case "$out" in *"PASS jwt@8.5"*) ;; *) bad=1; echo "planted run: jwt did not pass, so its red proves nothing" ;; esac
-ul="${kept:+$kept/logs/unit-8.5.log}"
+ul=""
+# phpunit colours its summary (ANSI escapes); match on a plain copy
+if [ -n "$kept" ] && [ -f "$kept/logs/unit-8.5.log" ]; then ul="$r/unit-8.5.plain.log"; sed 's/\x1b\[[0-9;]*m//g' "$kept/logs/unit-8.5.log" > "$ul" || ul=""; fi
 if [ -n "$ul" ] && [ -f "$ul" ] && grep -q '^FAILURES!' "$ul" && ! grep -q '^ERRORS!' "$ul" \
    && grep -Eq '^Tests: [0-9]+, Assertions: [0-9]+, Failures: 1[.,]' "$ul" && ! grep -Eq '^Tests: .*Errors: ' "$ul" \
    && grep -q 'LocalGatePlantedRedTest::testPlantedFailure' "$ul" && grep -q 'planted by scripts/local-gate-red.sh' "$ul"; then
