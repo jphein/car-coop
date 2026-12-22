@@ -17,14 +17,23 @@
 # sees committed state only. --only runs just the named stages (their prerequisites run too). --keep leaves the
 # work dir in place and prints its path. LOCAL_GATE_TMP sets where work dirs go (default ~/.cache/car-coop-gate).
 # The dependency-review job of the workflow is a GitHub service and has no local equivalent; it is not run here.
-set -u
+# Parity with tests.yml (read 2026-12-22): same matrix (8.4, 8.5), same extensions (intl, pdo_sqlite, gd), APP_ENV=test
+# for install and keypair, the same three suites. Differences, on purpose: the two audits run once (they read only the
+# lock files, which are the same for every leg); the keypair goes to a fresh per-run dir (.gate-jwt) instead of
+# config/jwt; tests run with --network none.
+# Trust: composer install runs the repository's own scripts and plugins WITH network access, as the workflow does.
+# Gate trusted code only; this is not a sandbox for hostile code. --src copies leave out .env.local, .env.*.local and
+# config/jwt (local secrets and keys), and --keep leaves the work dir, the generated JWT keys included, on disk.
+# Fail closed: an unknown --only stage, an empty --php list, or any setup step that does not work is a failure; a
+# stage that cannot run because something before it failed is reported FAIL (skipped) and counted.
+set -uo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 src="" phps="8.5 8.4" only="" keep=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --src) src=${2:?--src needs a dir}; shift 2 ;;
-    --php) phps=${2:?--php needs versions}; shift 2 ;;
+    --php) phps=${2?--php needs versions}; shift 2 ;;
     --only) only=${2:?--only needs stages}; shift 2 ;;
     --keep) keep=1; shift ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
@@ -32,6 +41,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 command -v docker >/dev/null || { echo "local-gate: docker not found" >&2; exit 69; }
+STAGES="composer-install jwt unit api scenario composer-audit npm-audit"
+for s in ${only//,/ }; do
+  case " $STAGES " in *" $s "*) ;; *) echo "local-gate: unknown stage in --only: '$s' (known: $STAGES)" >&2; exit 64 ;; esac
+done
+[ -n "${phps// /}" ] || { echo "local-gate: --php is empty: nothing would run" >&2; exit 64; }
+setup_fail() { echo "FAIL setup ($1)"; echo "local-gate: setup did not work; no stage ran"; exit 1; }
 
 # Pinned images (tag for reading, digest for the pull). Bump both together.
 declare -A PHP_IMAGE=(
@@ -42,19 +57,22 @@ COMPOSER_IMAGE="composer:2@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b
 NODE_IMAGE="node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e"
 
 tmproot=${LOCAL_GATE_TMP:-$HOME/.cache/car-coop-gate}
-mkdir -p "$tmproot"
-work=$(mktemp -d "$tmproot/run.XXXXXX")
+mkdir -p "$tmproot" || setup_fail "cannot create $tmproot"
+work=$(mktemp -d "$tmproot/run.XXXXXX") || setup_fail "mktemp in $tmproot"
 cleanup() { if [ "$keep" = 1 ]; then echo "local-gate: work dir kept: $work"; else rm -rf "$work"; fi; }
 trap cleanup EXIT
 
 # The tree under test, as a plain copy.
-mkdir "$work/src"
+mkdir "$work/src" || setup_fail "mkdir $work/src"
 if [ -n "$src" ]; then
   [ -d "$src" ] || { echo "local-gate: no such dir: $src" >&2; exit 66; }
-  tar -C "$src" --exclude=./vendor --exclude=./node_modules --exclude=./var --exclude=./.git -cf - . | tar -C "$work/src" -xf -
+  tar -C "$src" --exclude=./vendor --exclude=./node_modules --exclude=./var --exclude=./.git \
+    --exclude=./.env.local --exclude='./.env.*.local' --exclude=./config/jwt -cf - . | tar -C "$work/src" -xf - \
+    || setup_fail "copy of $src"
 else
-  git -C "$here" archive HEAD | tar -C "$work/src" -xf -
+  git -C "$here" archive HEAD | tar -C "$work/src" -xf - || setup_fail "git archive HEAD"
 fi
+[ -f "$work/src/composer.json" ] || setup_fail "the tree under test has no composer.json"
 
 want() {  # want STAGE-NAME (without @V): is it selected?
   [ -z "$only" ] && return 0
@@ -67,7 +85,7 @@ report() {  # report STAGE RC LOG
   if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1 (rc $2; log $3)"; fails=$((fails + 1)); fi
 }
 skip() { echo "FAIL $1 (skipped: $2)"; fails=$((fails + 1)); }
-logs="$work/logs"; mkdir "$logs"
+logs="$work/logs"; mkdir "$logs" || setup_fail "mkdir $logs"
 [ "$keep" = 1 ] || logs_note=" (use --keep to keep logs)"
 
 uidgid="$(id -u):$(id -g)"
@@ -97,28 +115,30 @@ EOF
   echo "$tag"
 }
 
-first=1
+audited=0   # composer-audit runs once, with the first PHP leg whose install worked
 for v in $phps; do
   [ -n "${PHP_IMAGE[$v]:-}" ] || { skip "php$v" "no pinned image for PHP $v"; continue; }
   need=0
   for s in composer-install jwt unit api scenario; do want "$s" && need=1; done
-  [ "$first" = 1 ] && want composer-audit && need=1
+  [ "$audited" = 0 ] && want composer-audit && need=1
   [ "$need" = 1 ] || continue
 
-  img=$(gate_image "$v") || { skip "image@$v" "image build failed, log $logs/image-$v.log"; first=0; continue; }
-  tree="$work/php$v"; cp -a "$work/src" "$tree"
-  jwt="$work/jwt$v"; mkdir "$jwt"
+  # a leg that cannot be set up fails every stage it would have run (each one counted)
+  legfail() {
+    local s; for s in composer-install jwt unit api scenario; do want "$s" && skip "$s@$v" "$1"; done
+  }
+  img=$(gate_image "$v") || { legfail "image build failed, log $logs/image-$v.log"; continue; }
+  tree="$work/php$v"
+  { cp -a "$work/src" "$tree" && mkdir "$tree/.gate-jwt"; } || { legfail "could not copy the tree for PHP $v"; continue; }
   jenv=(APP_ENV=test JWT_SECRET_KEY=/app/.gate-jwt/private.pem JWT_PUBLIC_KEY=/app/.gate-jwt/public.pem)
-  mkdir "$tree/.gate-jwt"
 
   run "$img" bridge "$tree" APP_ENV=test -- composer install --no-interaction --no-progress >"$logs/install-$v.log" 2>&1
   irc=$?; report "composer-install@$v" "$irc" "$logs/install-$v.log"
 
-  if [ "$first" = 1 ] && want composer-audit; then
+  if [ "$audited" = 0 ] && [ "$irc" = 0 ] && want composer-audit; then
     run "$img" bridge "$tree" -- composer audit --locked >"$logs/composer-audit.log" 2>&1
-    report composer-audit $? "$logs/composer-audit.log"
+    report composer-audit $? "$logs/composer-audit.log"; audited=1
   fi
-  first=0
 
   jrc=1
   if [ "$irc" = 0 ]; then
@@ -141,10 +161,15 @@ for v in $phps; do
   done
 done
 
+[ "$audited" = 0 ] && want composer-audit && skip composer-audit "no PHP leg installed its dependencies"
+
 if want npm-audit; then
-  mkdir "$work/npm"; cp "$work/src/package.json" "$work/src/package-lock.json" "$work/npm/" 2>/dev/null
-  run "$NODE_IMAGE" bridge "$work/npm" -- npm audit --package-lock-only >"$logs/npm-audit.log" 2>&1
-  report npm-audit $? "$logs/npm-audit.log"
+  if mkdir "$work/npm" && cp "$work/src/package.json" "$work/src/package-lock.json" "$work/npm/"; then
+    run "$NODE_IMAGE" bridge "$work/npm" -- npm audit --package-lock-only >"$logs/npm-audit.log" 2>&1
+    report npm-audit $? "$logs/npm-audit.log"
+  else
+    skip npm-audit "package.json or package-lock.json missing from the tree"
+  fi
 fi
 
 echo "local-gate: $fails failed stage(s)${logs_note:-}"
