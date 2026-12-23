@@ -4,13 +4,14 @@
 # 125 (0 only when no stage failed; bash would wrap 256 to 0).
 #
 #   scripts/local-gate.sh [--src DIR] [--php "8.5 8.4"] [--only STAGE[,STAGE...]] [--keep]
-#   scripts/local-gate.sh --parity [WORKFLOW]   compare .github/workflows/tests.yml with what this script runs; exit 1
-#                                               on any drift (a run: step, the matrix, the extensions or node version)
+#   scripts/local-gate.sh --parity [WORKFLOW]   compare .github/workflows/tests.yml, read as YAML, with what this
+#                                               script mirrors; exit 1 on any drift (a step, a condition, an env, an
+#                                               input, a job), 69 when python3-yaml is missing; takes no other option
 #
 # Stages, per PHP version V (the workflow's matrix is 8.4 and 8.5):
 #   composer-install@V   composer install, APP_ENV=test (needs the network)
 #   jwt@V                lexik:jwt:generate-keypair into a fresh temp dir (JWT_SECRET_KEY/JWT_PUBLIC_KEY point there)
-#   unit@V api@V scenario@V   bin/phpunit --testsuite Unit|Api|Scenario, run with --network none
+#   unit@V api@V scenario@V   bin/phpunit --testsuite Unit|Api|Scenario --fail-on-empty-test-suite, --network none
 # and once:
 #   composer-audit       composer audit --locked
 #   npm-audit            npm audit --package-lock-only
@@ -20,34 +21,38 @@
 # sees committed state only. --only runs just the named stages (their prerequisites run too). --keep leaves the
 # work dir in place and prints its path. LOCAL_GATE_TMP sets where work dirs go (default ~/.cache/car-coop-gate).
 # The dependency-review job of the workflow is a GitHub service and has no local equivalent; it is not run here.
-# Parity with tests.yml is checked, not asserted: --parity reads the workflow and fails on any run: step this script
-# does not run, a matrix or extension list other than PHP_IMAGE's keys and EXTENSIONS, or a node-version other than
-# NODE_IMAGE's (local-gate-red.sh runs it, plus a drifted copy that must fail). Differences, on purpose: the two audits run once (they read only the
+# Parity with tests.yml is checked, not asserted: --parity parses the workflow (python3-yaml) and fails when any job
+# or step differs from WORKFLOW_CANON below, when its phpunit run: steps differ from RUN_STEPS, or when the matrix,
+# extensions or node-version differ from PHP_IMAGE's keys, EXTENSIONS and NODE_IMAGE (local-gate-red.sh runs it, plus
+# two valid drifted copies that must fail). Differences, on purpose: the two audits run once (they read only the
 # lock files, which are the same for every leg); the keypair goes to a fresh per-run dir (.gate-jwt) instead of
-# config/jwt; tests run with --network none; every stage runs and reports even after an audit fails (the workflow
+# config/jwt; tests run with --network none and fail on an empty suite; every stage runs and reports even after an audit fails (the workflow
 # stops its leg at the first red step).
 # Trust: composer install runs the repository's own scripts and plugins WITH network access, as the workflow does.
-# Gate trusted code only; this is not a sandbox for hostile code. --src copies leave out local secrets and keys:
-# .env.local, .env.*.local, config/jwt, auth.json, .npmrc and config/secrets/*/*.decrypt.private.php (and the setup
-# fails if any of them is still in the copy); --keep leaves the work dir, the generated JWT keys included, on disk.
-# Fail closed: --only must be a comma list of known stages (no empty item, no spaces); --php must name at least one
-# version, each pinned below, none twice; any setup step that does not work is a failure; a stage that cannot run
+# Gate trusted code only; this is not a sandbox for hostile code. Both copies (--src and git archive) leave out local
+# secrets and keys at any depth: .env.local, .env.*.local, .env.local.php, config/jwt, auth.json, .npmrc and
+# config/secrets/*/*.decrypt.private.php (and the setup fails if any of them is still in the copy); --keep leaves the work dir, the generated JWT keys included, on disk.
+# Fail closed: --only must be a comma list of known stages (no empty item, no spaces); --php must be one line of
+# X.Y versions, each pinned below, none twice; --parity takes no other option; any setup step that does not work is a failure; a stage that cannot run
 # because something before it failed is reported FAIL (skipped) and counted.
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-src="" phps="8.5 8.4" only="" only_set=0 keep=0 parity=""
+src="" phps="8.5 8.4" only="" only_set=0 keep=0 parity="" parity_set=0 exec_opt=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --parity) parity=${2:-$here/.github/workflows/tests.yml}; break ;;
-    --src) src=${2:?--src needs a dir}; shift 2 ;;
-    --php) phps=${2?--php needs versions}; shift 2 ;;
-    --only) only=${2?--only needs stages}; only_set=1; shift 2 ;;
-    --keep) keep=1; shift ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    --parity) parity_set=1; parity=$here/.github/workflows/tests.yml
+              if [ $# -ge 2 ] && [ "${2#--}" = "$2" ]; then parity=$2; shift; fi; shift ;;
+    --src) src=${2:?--src needs a dir}; exec_opt=$1; shift 2 ;;
+    --php) phps=${2?--php needs versions}; exec_opt=$1; shift 2 ;;
+    --only) only=${2?--only needs stages}; only_set=1; exec_opt=$1; shift 2 ;;
+    --keep) keep=1; exec_opt=$1; shift ;;
+    -h|--help) sed -n '2,37p' "$0"; exit 0 ;;
     *) echo "local-gate: unknown argument: $1" >&2; exit 64 ;;
   esac
 done
+# --parity runs nothing, so an execution option beside it would read as a green run of stages that never ran
+[ "$parity_set" = 1 ] && [ -n "$exec_opt" ] && { echo "local-gate: --parity takes no other option ($exec_opt given)" >&2; exit 64; }
 STAGES="composer-install jwt unit api scenario composer-audit npm-audit"
 # Pinned images (tag for reading, digest for the pull). Bump both together.
 declare -A PHP_IMAGE=(
@@ -65,24 +70,89 @@ php bin/phpunit --testsuite Unit
 php bin/phpunit --testsuite Api
 php bin/phpunit --testsuite Scenario"
 
-if [ -n "$parity" ]; then
+PARITY_PY=$(cat <<'PY'
+import json, sys
+try:
+    import yaml
+except Exception as e:
+    print("parity: UNMEASURED (python3 yaml module missing: %s)" % e); sys.exit(69)
+mode, path = sys.argv[1], sys.argv[2]
+try:
+    with open(path) as f:
+        doc = yaml.safe_load(f)
+except Exception as e:
+    print("parity: the workflow does not parse as YAML: %s" % str(e).splitlines()[0]); sys.exit(1)
+def keys(o):
+    if isinstance(o, dict): return {("on" if k is True else str(k)): keys(v) for k, v in o.items()}
+    if isinstance(o, list): return [keys(v) for v in o]
+    return o
+doc = keys(doc)
+if not isinstance(doc, dict) or not isinstance(doc.get("jobs"), dict):
+    print("parity: the workflow has no jobs mapping"); sys.exit(1)
+canon = []
+top = {k: v for k, v in doc.items() if k not in ("jobs", "name")}
+canon.append("top " + json.dumps(top, sort_keys=True))
+runs, phps, ext, node = [], None, None, None
+for jid, job in doc["jobs"].items():
+    job = job if isinstance(job, dict) else {"?": job}
+    canon.append("job %s %s" % (jid, json.dumps({k: v for k, v in job.items() if k not in ("steps", "name")}, sort_keys=True)))
+    for i, st in enumerate(job.get("steps") or [], 1):
+        st = st if isinstance(st, dict) else {"?": st}
+        canon.append("job %s step %d %s" % (jid, i, json.dumps({k: v for k, v in st.items() if k != "name"}, sort_keys=True)))
+        if jid == "phpunit":
+            if "run" in st: runs.append(str(st["run"]))
+            w = st.get("with") or {}
+            if "extensions" in w: ext = str(w["extensions"])
+            if "node-version" in w: node = str(w["node-version"])
+    if jid == "phpunit":
+        phps = ((job.get("strategy") or {}).get("matrix") or {}).get("php")
+if mode == "emit":
+    print("\n".join(canon)); sys.exit(0)
+want_canon, want_runs, want_php, want_ext, want_node = [sys.argv[i] for i in range(3, 8)]
+drift = 0
+got, want = canon, want_canon.split("\n")
+if got != want:
+    drift = 1; print("parity: the workflow differs from what this gate mirrors (- workflow, + gate):")
+    import difflib
+    for l in difflib.unified_diff(got, want, "workflow", "gate", lineterm="", n=0):
+        if not l.startswith(("---", "+++", "@@")): print("  " + l)
+if sorted(runs) != sorted(want_runs.split("\n")):
+    drift = 1; print("parity: phpunit run: steps %r vs this script's %r" % (runs, want_runs.split("\n")))
+if sorted(str(p) for p in (phps or [])) != sorted(want_php.split()):
+    drift = 1; print("parity: matrix php %r vs pinned %r" % (phps, want_php))
+if ext != want_ext:
+    drift = 1; print("parity: extensions %r vs %r" % (ext, want_ext))
+if node != want_node:
+    drift = 1; print("parity: node-version %r vs %r" % (node, want_node))
+print("parity: ok (%s)" % path if drift == 0 else "parity: DRIFT")
+sys.exit(drift)
+PY
+)
+# What this gate mirrors: tests.yml read as YAML, one line per job and per step (names left out, keys sorted).
+# Any other step, condition, env, input or job is drift; update this block and the script together.
+WORKFLOW_CANON='top {"on": {"pull_request": null, "push": null}, "permissions": {"contents": "read"}}
+job dependency-review {"if": "github.event_name == '\''pull_request'\''", "runs-on": "ubuntu-latest"}
+job dependency-review step 1 {"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"}
+job dependency-review step 2 {"uses": "actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec", "with": {"fail-on-severity": "moderate"}}
+job phpunit {"runs-on": "ubuntu-latest", "strategy": {"fail-fast": false, "matrix": {"php": ["8.4", "8.5"]}}}
+job phpunit step 1 {"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"}
+job phpunit step 2 {"uses": "shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962", "with": {"coverage": "none", "extensions": "intl, pdo_sqlite, gd", "php-version": "${{ matrix.php }}"}}
+job phpunit step 3 {"env": {"APP_ENV": "test"}, "uses": "ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda"}
+job phpunit step 4 {"run": "composer audit --locked"}
+job phpunit step 5 {"uses": "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce", "with": {"cache": "npm", "node-version": "22"}}
+job phpunit step 6 {"run": "npm audit --package-lock-only"}
+job phpunit step 7 {"env": {"APP_ENV": "test"}, "run": "php bin/console lexik:jwt:generate-keypair --no-interaction"}
+job phpunit step 8 {"run": "php bin/phpunit --testsuite Unit"}
+job phpunit step 9 {"run": "php bin/phpunit --testsuite Api"}
+job phpunit step 10 {"run": "php bin/phpunit --testsuite Scenario"}'
+if [ "$parity_set" = 1 ]; then
   [ -f "$parity" ] || { echo "local-gate --parity: no such workflow: $parity" >&2; exit 66; }
-  drift=0
-  got=$(sed -n 's/^ *run: *//p' "$parity" | sort); want_steps=$(printf '%s\n' "$RUN_STEPS" | sort)
-  [ "$got" = "$want_steps" ] || { drift=1; echo "parity: run: steps differ (workflow < > this script):"; diff <(printf '%s\n' "$got") <(printf '%s\n' "$want_steps"); }
-  m=$(sed -n "s/^ *php: *\[\(.*\)\] *$/\1/p" "$parity" | tr -d "' " | tr ',' '\n' | sort | paste -sd' ')
-  k=$(printf '%s\n' "${!PHP_IMAGE[@]}" | sort | paste -sd' ')
-  [ -n "$m" ] && [ "$m" = "$k" ] || { drift=1; echo "parity: matrix php '$m' vs pinned '$k'"; }
-  e=$(sed -n 's/^ *extensions: *//p' "$parity")
-  [ "$e" = "$EXTENSIONS" ] || { drift=1; echo "parity: extensions '$e' vs '$EXTENSIONS'"; }
-  n=$(sed -n "s/^ *node-version: *[\"']\{0,1\}\([0-9]*\)[\"']\{0,1\} *$/\1/p" "$parity")
-  [ -n "$n" ] && [ "node:$n-" = "${NODE_IMAGE%%bookworm*}" ] || { drift=1; echo "parity: node-version '$n' vs $NODE_IMAGE"; }
-  grep -q 'ramsey/composer-install@' "$parity" || { drift=1; echo "parity: the composer install step is not ramsey/composer-install"; }
-  [ "$drift" = 0 ] && echo "parity: ok ($parity)" || echo "parity: DRIFT"
-  exit "$drift"
+  command -v python3 >/dev/null || { echo "parity: UNMEASURED (python3 not found; YAML is read with python3-yaml)"; exit 69; }
+  python3 -c "$PARITY_PY" check "$parity" "$WORKFLOW_CANON" "$RUN_STEPS" "${!PHP_IMAGE[*]}" "$EXTENSIONS" \
+    "$(printf '%s' "${NODE_IMAGE#node:}" | cut -d- -f1)"
+  exit $?
 fi
 
-command -v docker >/dev/null || { echo "local-gate: docker not found" >&2; exit 69; }
 ONLY=()
 if [ "$only_set" = 1 ]; then
   [[ "$only" =~ ^[a-z-]+(,[a-z-]+)*$ ]] || { echo "local-gate: --only must be STAGE[,STAGE...] with no empty item or space: '$only'" >&2; exit 64; }
@@ -91,6 +161,8 @@ if [ "$only_set" = 1 ]; then
     case " $STAGES " in *" $s "*) ;; *) echo "local-gate: unknown stage in --only: '$s' (known: $STAGES)" >&2; exit 64 ;; esac
   done
 fi
+# one line of space-separated X.Y versions; anything else (a newline, a tab, a comma) is refused, never half-read
+[[ "$phps" =~ ^[0-9]+\.[0-9]+(\ [0-9]+\.[0-9]+)*$ ]] || { echo "local-gate: --php must be X.Y[ X.Y...] on one line: '$phps'" >&2; exit 64; }
 read -ra PHPS <<<"$phps"
 [ "${#PHPS[@]}" -gt 0 ] || { echo "local-gate: --php is empty: nothing would run" >&2; exit 64; }
 declare -A seen_php=()
@@ -99,6 +171,7 @@ for v in "${PHPS[@]}"; do
   [ -z "${seen_php[$v]:-}" ] || { echo "local-gate: PHP $v named twice" >&2; exit 64; }
   seen_php[$v]=1
 done
+command -v docker >/dev/null || { echo "local-gate: docker not found" >&2; exit 69; }
 setup_fail() { echo "FAIL setup ($1)"; echo "local-gate: setup did not work; no stage ran"; exit 1; }
 
 tmproot=${LOCAL_GATE_TMP:-$HOME/.cache/car-coop-gate}
@@ -109,17 +182,19 @@ trap cleanup EXIT
 
 # The tree under test, as a plain copy.
 mkdir "$work/src" || setup_fail "mkdir $work/src"
+# Local secret files never enter the copy, on either path (a tracked one included), and the copy is checked after.
+SECRET_EXCLUDES=(--exclude=.env.local --exclude='.env.*.local' --exclude=.env.local.php --exclude=config/jwt
+  --exclude=auth.json --exclude=.npmrc --exclude='config/secrets/*/*.decrypt.private.php')
 if [ -n "$src" ]; then
   [ -d "$src" ] || { echo "local-gate: no such dir: $src" >&2; exit 66; }
-  tar -C "$src" --exclude=./vendor --exclude=./node_modules --exclude=./var --exclude=./.git \
-    --exclude=./.env.local --exclude='./.env.*.local' --exclude=./config/jwt --exclude=./auth.json --exclude=./.npmrc \
-    --exclude='./config/secrets/*/*.decrypt.private.php' -cf - . | tar -C "$work/src" -xf - \
-    || setup_fail "copy of $src"
-  left=$(cd "$work/src" && ls -d .env.local .env.*.local config/jwt auth.json .npmrc config/secrets/*/*.decrypt.private.php 2>/dev/null)
-  [ -z "$left" ] || setup_fail "local secrets still in the copy: $(echo $left)"
+  tar -C "$src" --exclude=./vendor --exclude=./node_modules --exclude=./var --exclude=./.git -cf - . \
+    | tar -C "$work/src" "${SECRET_EXCLUDES[@]}" -xf - || setup_fail "copy of $src"
 else
-  git -C "$here" archive HEAD | tar -C "$work/src" -xf - || setup_fail "git archive HEAD"
+  git -C "$here" archive HEAD | tar -C "$work/src" "${SECRET_EXCLUDES[@]}" -xf - || setup_fail "git archive HEAD"
 fi
+left=$(cd "$work/src" && find . \( -name .env.local -o -name '.env.*.local' -o -name .env.local.php -o -name auth.json \
+  -o -name .npmrc -o -name '*.decrypt.private.php' -o -path ./config/jwt \) -print 2>/dev/null)
+[ -z "$left" ] || setup_fail "local secrets still in the copy: $(echo $left)"
 [ -f "$work/src/composer.json" ] || setup_fail "the tree under test has no composer.json"
 
 want() {  # want STAGE-NAME (without @V): is it selected? (exact match against the validated --only list)
@@ -203,7 +278,7 @@ for v in "${PHPS[@]}"; do
     s=$(echo "$suite" | tr '[:upper:]' '[:lower:]')
     want "$s" || continue
     if [ "$jrc" != 0 ]; then skip "$s@$v" "composer-install or jwt failed"; continue; fi
-    run "$img" none "$tree" "${jenv[@]}" -- php bin/phpunit --testsuite "$suite" >"$logs/$s-$v.log" 2>&1
+    run "$img" none "$tree" "${jenv[@]}" -- php bin/phpunit --testsuite "$suite" --fail-on-empty-test-suite >"$logs/$s-$v.log" 2>&1
     report "$s@$v" $? "$logs/$s-$v.log"
   done
 done
