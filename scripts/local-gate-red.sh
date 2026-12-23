@@ -5,7 +5,12 @@
 #      with its prerequisites green (PASS composer-install@8.5, PASS jwt@8.5) and the unit log showing exactly one
 #      assertion failure, no error, the planted test's name and its message, so the red is the planted assertion and
 #      not an install, keypair or load error
-#   3. parity: scripts/local-gate.sh --parity passes on the workflow and fails on a copy with one extra run: step
+#   3. parity: scripts/local-gate.sh --parity passes on the workflow and fails on two valid drifted copies (an extra
+#      step, an if: on the unit step), each checked to parse as YAML with the change in place
+#   4. arguments (review round 3): --php with a newline, and --parity mixed with an execution option, exit 64
+#   5. secrets (review round 3 #3): .env.local.php and the other local secret files reach neither the --src copy nor
+#      the default (git archive) copy, even when tracked
+#   6. empty suite (review round 3 #7): with every test removed from tests/Unit, unit@8.5 is FAIL, not PASS
 # Exit 0 only when all hold. Runs on a copy (git archive HEAD); the repo is never touched. Every gate work dir goes
 # under this script's own temp dir (LOCAL_GATE_TMP is set to it), and cleanup removes that dir only.
 set -uo pipefail
@@ -50,26 +55,78 @@ case "$out" in *"PASS composer-install@8.5"*) ;; *) bad=1; echo "planted run: co
 case "$out" in *"PASS jwt@8.5"*) ;; *) bad=1; echo "planted run: jwt did not pass, so its red proves nothing" ;; esac
 ul=""
 # phpunit colours its summary (ANSI escapes); match on a plain copy. phpunit.xml.dist sets testdox="true", so the
-# failure reads "Class Name (FQCN)" / " ✘ Planted failure", not Class::method; both forms are accepted, the testdox
-# one only with exactly one ✘ line in the log
+# failure reads "Local Gate Planted Red (App\Tests\Unit\LocalGatePlantedRed)" / " ✘ Planted failure", not Class::method
+# (phpunit 12.5's testdox drops the Test suffix from the shown class name too; review round 3 #5 asked for the full
+# FQCN, so the header is matched as one whole line with the suffix optional, and the matched lines are printed as the
+# evidence of what the real log said); the testdox form counts only with exactly one ✘ line in the log
 if [ -n "$kept" ] && [ -f "$kept/logs/unit-8.5.log" ]; then ul="$r/unit-8.5.plain.log"; sed 's/\x1b\[[0-9;]*m//g' "$kept/logs/unit-8.5.log" > "$ul" || ul=""; fi
 if [ -n "$ul" ] && [ -f "$ul" ] && grep -q '^FAILURES!' "$ul" && ! grep -q '^ERRORS!' "$ul" \
    && grep -Eq '^Tests: [0-9]+, Assertions: [0-9]+, Failures: 1[.,]' "$ul" && ! grep -Eq '^Tests: .*Errors: ' "$ul" \
    && grep -q 'planted by scripts/local-gate-red.sh' "$ul" && grep -q 'tests/Unit/LocalGatePlantedRedTest.php:[0-9]' "$ul" \
    && { grep -q 'LocalGatePlantedRedTest::testPlantedFailure' "$ul" \
-        || { grep -qF '(App\Tests\Unit\LocalGatePlantedRed)' "$ul" && grep -q '^ ✘ Planted failure$' "$ul" && [ "$(grep -c '✘' "$ul")" = 1 ]; }; }; then
+        || { grep -Eq '^Local Gate Planted Red \(App\\Tests\\Unit\\LocalGatePlantedRed(Test)?\)$' "$ul" && grep -q '^ ✘ Planted failure$' "$ul" && [ "$(grep -c '✘' "$ul")" = 1 ]; }; }; then
   echo "planted run: the unit log shows one assertion failure, no error: LocalGatePlantedRedTest::testPlantedFailure with its message"
+  grep -E 'LocalGatePlantedRed' "$ul" | head -n 3 | sed 's/^/  unit log: /'
 else
   bad=1; echo "planted run: the unit log does not show the planted assertion as the only failure (runs: ${#runs[@]})"
   [ -n "$ul" ] && [ -f "$ul" ] && grep -E '^(FAILURES!|ERRORS!|OK|Tests: )' "$ul" | sed 's/^/  unit log: /'
 fi
-if bash "$here/scripts/local-gate.sh" --parity "$here/.github/workflows/tests.yml"; then
-  sed 's/^\( *\)run: php bin\/phpunit --testsuite Scenario$/&\n\1run: php bin\/phpunit --testsuite Extra/' "$here/.github/workflows/tests.yml" >"$r/drift.yml"
-  if ! grep -q 'testsuite Extra' "$r/drift.yml"; then bad=1; echo "parity: BROKEN (could not plant the drift)"
-  elif bash "$here/scripts/local-gate.sh" --parity "$r/drift.yml" >/dev/null; then bad=1; echo "parity: a planted extra run: step was NOT seen"
-  else echo "parity: ok, and a planted extra run: step is seen"; fi
+wf="$here/.github/workflows/tests.yml"
+plant() {  # plant NAME SED-EXPR PY-CHECK: a drifted copy that is valid YAML with the change in place must fail --parity
+  sed "$2" "$wf" >"$r/drift-$1.yml"
+  if ! python3 -c "import sys, yaml; d = yaml.safe_load(open(sys.argv[1])); s = d['jobs']['phpunit']['steps']; sys.exit(0 if ($3) else 1)" "$r/drift-$1.yml"; then
+    bad=1; echo "parity: BROKEN (could not plant a valid $1 drift)"
+  elif bash "$here/scripts/local-gate.sh" --parity "$r/drift-$1.yml" >"$r/drift-$1.out"; then
+    bad=1; echo "parity: a planted $1 was NOT seen"
+  else echo "parity: a planted $1 is seen"; sed 's/^/  /' "$r/drift-$1.out"; fi
+}
+if bash "$here/scripts/local-gate.sh" --parity "$wf"; then
+  n0=$(python3 -c "import sys, yaml; print(len(yaml.safe_load(open(sys.argv[1]))['jobs']['phpunit']['steps']))" "$wf")
+  plant extra-step 's/^\( *\)run: php bin\/phpunit --testsuite Scenario$/&\n      - name: Extra check\n        run: echo extra-check/' \
+    "len(s) == $n0 + 1 and s[-1] == {'name': 'Extra check', 'run': 'echo extra-check'}"
+  plant unit-if 's/^\( *\)run: php bin\/phpunit --testsuite Unit$/&\n\1if: false/' \
+    "any(x.get('run') == 'php bin/phpunit --testsuite Unit' and x.get('if') is False for x in s)"
 else
   bad=1; echo "parity: the workflow and this gate differ (above)"
 fi
+
+# arguments: refused before anything runs (exit 64); a bounded run so a regression that starts the gate cannot hang
+argcase() {  # argcase LABEL ARGS...: must exit 64
+  local rc; LOCAL_GATE_TMP="$r/args" timeout 30 bash "$here/scripts/local-gate.sh" "${@:2}" >"$r/args.out" 2>&1; rc=$?
+  if [ "$rc" = 64 ]; then echo "args: $1 refused (64)"; else bad=1; echo "args: $1 NOT refused (rc $rc)"; sed 's/^/  /' "$r/args.out" | head -n 5; fi
+}
+mkdir -p "$r/args"
+argcase "--php with a newline" --php $'8.5\n8.4' --only unit
+argcase "--php with a tab" --php $'8.5\t8.4' --only unit
+argcase "--only then --parity" --only unit --parity "$wf"
+argcase "--parity then --only" --parity "$wf" --only unit
+argcase "--keep with --parity" --keep --parity "$wf"
+
+# secrets: planted local secret files never reach the copy under test, on either source path
+SECRETS=".env.local .env.test.local .env.local.php config/jwt/private.pem auth.json .npmrc config/secrets/prod/prod.decrypt.private.php"
+plant_secrets() { local d=$1 f; for f in $SECRETS; do mkdir -p "$d/$(dirname "$f")" && echo planted-not-a-secret >"$d/$f" || return 1; done; }
+seccheck() {  # seccheck LABEL GATE-TMP: the one kept run's src has none of SECRETS
+  local runs f left=""; shopt -s nullglob; runs=("$2"/run.*); shopt -u nullglob
+  if [ "${#runs[@]}" != 1 ] || [ ! -f "${runs[0]}/src/composer.json" ]; then bad=1; echo "secrets: $1: no kept copy to read (runs: ${#runs[@]})"; return; fi
+  for f in $SECRETS; do [ -e "${runs[0]}/src/$f" ] && left="$left $f"; done
+  if [ -z "$left" ]; then echo "secrets: $1: none of the planted files is in the copy"; else bad=1; echo "secrets: $1: in the copy:$left"; fi
+}
+s1="$r/sec-src"; mkdir -p "$s1/gate" && cp -a "$t" "$s1/tree" && plant_secrets "$s1/tree" || { bad=1; echo "secrets: BROKEN (plant for --src)"; }
+LOCAL_GATE_TMP="$s1/gate" bash "$here/scripts/local-gate.sh" --src "$s1/tree" --only npm-audit --keep >"$s1/out" 2>&1
+seccheck "--src" "$s1/gate"
+s2="$r/sec-archive"; mkdir -p "$s2/gate"
+if git -C "$here" archive HEAD | { mkdir "$s2/repo" && tar -C "$s2/repo" -xf -; } && plant_secrets "$s2/repo" \
+   && git -C "$s2/repo" init -q && git -C "$s2/repo" add -A -f && git -C "$s2/repo" -c user.name=gate -c user.email=gate@invalid commit -qm planted; then
+  LOCAL_GATE_TMP="$s2/gate" bash "$s2/repo/scripts/local-gate.sh" --only npm-audit --keep >"$s2/out" 2>&1
+  seccheck "git archive (tracked)" "$s2/gate"
+else bad=1; echo "secrets: BROKEN (tracked plant for the archive path)"; fi
+
+# empty suite: every test gone from tests/Unit must not read as a pass
+e="$r/empty"; mkdir -p "$e/gate" && cp -a "$t" "$e/tree" && rm -f "$e/tree/tests/Unit/LocalGatePlantedRedTest.php" \
+  && find "$e/tree/tests/Unit" -name '*Test.php' -delete || { bad=1; echo "empty: BROKEN (could not empty tests/Unit)"; }
+out=$(LOCAL_GATE_TMP="$e/gate" bash "$here/scripts/local-gate.sh" --src "$e/tree" --php 8.5 --only unit); rc=$?
+echo "$out" | sed 's/^/empty: /'
+case "$out" in *"FAIL unit@8.5"*) [ "$rc" -ge 1 ] && echo "empty: an empty Unit suite is FAIL (rc $rc)" || { bad=1; echo "empty: FAIL line but rc $rc"; } ;;
+  *) bad=1; echo "empty: an empty Unit suite was NOT a failure (rc $rc)" ;; esac
 [ "$bad" = 0 ] && echo "local-gate-red: ok (control green, planted red rc $rc)" || echo "local-gate-red: BROKEN"
 exit "$bad"
