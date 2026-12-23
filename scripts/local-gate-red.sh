@@ -8,9 +8,13 @@
 #   3. parity: scripts/local-gate.sh --parity passes on the workflow and fails on two valid drifted copies (an extra
 #      step, an if: on the unit step), each checked to parse as YAML with the change in place
 #   4. arguments (review round 3): --php with a newline, and --parity mixed with an execution option, exit 64
-#   5. secrets (review round 3 #3): .env.local.php and the other local secret files reach neither the --src copy nor
-#      the default (git archive) copy, even when tracked
-#   6. empty suite (review round 3 #7): with every test removed from tests/Unit, unit@8.5 is FAIL, not PASS
+#   5. secrets (review rounds 3 #3, 4 #1 #3): .env.local.php and the other local secret files, at the root and nested,
+#      reach neither the --src copy nor the default (git archive) copy, even when tracked; the archive case runs THIS
+#      checkout's local-gate.sh; each run must have reached its npm-audit stage; a package-lock.json that is a symlink
+#      to a file outside the tree is refused (npm-audit FAIL, skipped) and its target never reaches the npm dir
+#   6. empty suite (review rounds 3 #7, 4 #2): with every test removed from tests/Unit, unit@8.5 is FAIL with its
+#      prerequisites PASS (not skipped) and the unit log saying no tests were executed
+#   7. parity (review round 4 #4): a top-level on: renamed yes:, and a duplicated top-level key, both fail --parity
 # Exit 0 only when all hold. Runs on a copy (git archive HEAD); the repo is never touched. Every gate work dir goes
 # under this script's own temp dir (LOCAL_GATE_TMP is set to it), and cleanup removes that dir only.
 set -uo pipefail
@@ -74,7 +78,7 @@ fi
 wf="$here/.github/workflows/tests.yml"
 plant() {  # plant NAME SED-EXPR PY-CHECK: a drifted copy that is valid YAML with the change in place must fail --parity
   sed "$2" "$wf" >"$r/drift-$1.yml"
-  if ! python3 -c "import sys, yaml; d = yaml.safe_load(open(sys.argv[1])); s = d['jobs']['phpunit']['steps']; sys.exit(0 if ($3) else 1)" "$r/drift-$1.yml"; then
+  if ! python3 -c "import sys, yaml; t = open(sys.argv[1]).read(); d = yaml.load(t, Loader=yaml.BaseLoader); s = d['jobs']['phpunit']['steps']; sys.exit(0 if ($3) else 1)" "$r/drift-$1.yml"; then
     bad=1; echo "parity: BROKEN (could not plant a valid $1 drift)"
   elif bash "$here/scripts/local-gate.sh" --parity "$r/drift-$1.yml" >"$r/drift-$1.out"; then
     bad=1; echo "parity: a planted $1 was NOT seen"
@@ -85,7 +89,9 @@ if bash "$here/scripts/local-gate.sh" --parity "$wf"; then
   plant extra-step 's/^\( *\)run: php bin\/phpunit --testsuite Scenario$/&\n      - name: Extra check\n        run: echo extra-check/' \
     "len(s) == $n0 + 1 and s[-1] == {'name': 'Extra check', 'run': 'echo extra-check'}"
   plant unit-if 's/^\( *\)run: php bin\/phpunit --testsuite Unit$/&\n\1if: false/' \
-    "any(x.get('run') == 'php bin/phpunit --testsuite Unit' and x.get('if') is False for x in s)"
+    "any(x.get('run') == 'php bin/phpunit --testsuite Unit' and x.get('if') == 'false' for x in s)"
+  plant yes-for-on 's/^on:$/yes:/' "'yes' in d and 'on' not in d"
+  plant duplicate-key 's/^permissions:$/&\n  contents: read\npermissions:/' "t.count('\npermissions:') == 2 and d['permissions'] == {'contents': 'read'}"
 else
   bad=1; echo "parity: the workflow and this gate differ (above)"
 fi
@@ -102,31 +108,55 @@ argcase "--only then --parity" --only unit --parity "$wf"
 argcase "--parity then --only" --parity "$wf" --only unit
 argcase "--keep with --parity" --keep --parity "$wf"
 
-# secrets: planted local secret files never reach the copy under test, on either source path
-SECRETS=".env.local .env.test.local .env.local.php config/jwt/private.pem auth.json .npmrc config/secrets/prod/prod.decrypt.private.php"
+# secrets: planted local secret files never reach the copy under test, on either path, at the root or nested
+SECRETS=".env.local .env.test.local .env.local.php config/jwt/private.pem auth.json .npmrc config/secrets/prod/prod.decrypt.private.php
+ sub/.env.local.php sub/dir/auth.json public/.npmrc sub/.env.dev.local"
 plant_secrets() { local d=$1 f; for f in $SECRETS; do mkdir -p "$d/$(dirname "$f")" && echo planted-not-a-secret >"$d/$f" || return 1; done; }
-seccheck() {  # seccheck LABEL GATE-TMP: the one kept run's src has none of SECRETS
-  local runs f left=""; shopt -s nullglob; runs=("$2"/run.*); shopt -u nullglob
-  if [ "${#runs[@]}" != 1 ] || [ ! -f "${runs[0]}/src/composer.json" ]; then bad=1; echo "secrets: $1: no kept copy to read (runs: ${#runs[@]})"; return; fi
-  for f in $SECRETS; do [ -e "${runs[0]}/src/$f" ] && left="$left $f"; done
-  if [ -z "$left" ]; then echo "secrets: $1: none of the planted files is in the copy"; else bad=1; echo "secrets: $1: in the copy:$left"; fi
+kept_run() {  # kept_run GATE-TMP: the one kept run dir, or empty
+  local runs; shopt -s nullglob; runs=("$1"/run.*); shopt -u nullglob
+  [ "${#runs[@]}" = 1 ] && [ -d "${runs[0]}" ] && echo "${runs[0]}"
+}
+seccheck() {  # seccheck LABEL GATE-TMP OUT: the run reached npm-audit and its kept src has none of SECRETS
+  local k f left=""; k=$(kept_run "$2")
+  if [ -z "$k" ] || [ ! -f "$k/src/composer.json" ]; then bad=1; echo "secrets: $1: no kept copy to read"; return; fi
+  if grep -q '^FAIL setup' "$3" || ! grep -Eq '^(PASS npm-audit|FAIL npm-audit \(rc )' "$3"; then
+    bad=1; echo "secrets: $1: the run did not reach its npm-audit stage:"; sed 's/^/  /' "$3" | head -n 5; return; fi
+  for f in $SECRETS; do [ -e "$k/src/$f" ] && left="$left $f"; done
+  if [ -z "$left" ]; then echo "secrets: $1: none of the planted files is in the copy; npm-audit ran"; else bad=1; echo "secrets: $1: in the copy:$left"; fi
 }
 s1="$r/sec-src"; mkdir -p "$s1/gate" && cp -a "$t" "$s1/tree" && plant_secrets "$s1/tree" || { bad=1; echo "secrets: BROKEN (plant for --src)"; }
 LOCAL_GATE_TMP="$s1/gate" bash "$here/scripts/local-gate.sh" --src "$s1/tree" --only npm-audit --keep >"$s1/out" 2>&1
-seccheck "--src" "$s1/gate"
+seccheck "--src" "$s1/gate" "$s1/out"
+# the archive path, with THIS checkout's local-gate.sh committed into a throwaway repo beside the tracked secrets
 s2="$r/sec-archive"; mkdir -p "$s2/gate"
 if git -C "$here" archive HEAD | { mkdir "$s2/repo" && tar -C "$s2/repo" -xf -; } && plant_secrets "$s2/repo" \
-   && git -C "$s2/repo" init -q && git -C "$s2/repo" add -A -f && git -C "$s2/repo" -c user.name=gate -c user.email=gate@invalid commit -qm planted; then
+   && cp "$here/scripts/local-gate.sh" "$s2/repo/scripts/local-gate.sh" \
+   && git -C "$s2/repo" init -q && git -C "$s2/repo" add -A -f && git -C "$s2/repo" -c user.name=gate -c user.email=gate@invalid commit -qm planted \
+   && cmp -s "$here/scripts/local-gate.sh" <(git -C "$s2/repo" show HEAD:scripts/local-gate.sh); then
   LOCAL_GATE_TMP="$s2/gate" bash "$s2/repo/scripts/local-gate.sh" --only npm-audit --keep >"$s2/out" 2>&1
-  seccheck "git archive (tracked)" "$s2/gate"
+  seccheck "git archive (tracked)" "$s2/gate" "$s2/out"
 else bad=1; echo "secrets: BROKEN (tracked plant for the archive path)"; fi
+# a manifest that is a symlink to a host file outside the tree must not be followed into the npm dir
+s3="$r/sec-link"; mkdir -p "$s3/gate" && cp -a "$t" "$s3/tree" && echo planted-outside-target >"$s3/outside.json" \
+  && rm -f "$s3/tree/package-lock.json" && ln -s "$s3/outside.json" "$s3/tree/package-lock.json" || { bad=1; echo "secrets: BROKEN (symlink plant)"; }
+LOCAL_GATE_TMP="$s3/gate" bash "$here/scripts/local-gate.sh" --src "$s3/tree" --only npm-audit --keep >"$s3/out" 2>&1
+k3=$(kept_run "$s3/gate")
+if grep -q '^FAIL npm-audit (skipped' "$s3/out" && [ -n "$k3" ] && ! grep -rqs planted-outside-target "$k3/npm"; then
+  echo "secrets: a symlinked package-lock.json is refused and its target is not copied"
+else bad=1; echo "secrets: a symlinked package-lock.json was followed or not refused:"; sed 's/^/  /' "$s3/out" | head -n 5; fi
 
-# empty suite: every test gone from tests/Unit must not read as a pass
+# empty suite: every test gone from tests/Unit must not read as a pass, and the red must be the empty suite itself
 e="$r/empty"; mkdir -p "$e/gate" && cp -a "$t" "$e/tree" && rm -f "$e/tree/tests/Unit/LocalGatePlantedRedTest.php" \
   && find "$e/tree/tests/Unit" -name '*Test.php' -delete || { bad=1; echo "empty: BROKEN (could not empty tests/Unit)"; }
-out=$(LOCAL_GATE_TMP="$e/gate" bash "$here/scripts/local-gate.sh" --src "$e/tree" --php 8.5 --only unit); rc=$?
+out=$(LOCAL_GATE_TMP="$e/gate" bash "$here/scripts/local-gate.sh" --src "$e/tree" --php 8.5 --only unit --keep); rc=$?
 echo "$out" | sed 's/^/empty: /'
-case "$out" in *"FAIL unit@8.5"*) [ "$rc" -ge 1 ] && echo "empty: an empty Unit suite is FAIL (rc $rc)" || { bad=1; echo "empty: FAIL line but rc $rc"; } ;;
-  *) bad=1; echo "empty: an empty Unit suite was NOT a failure (rc $rc)" ;; esac
+ke=$(kept_run "$e/gate"); el=""
+[ -n "$ke" ] && [ -f "$ke/logs/unit-8.5.log" ] && el=$(sed 's/\x1b\[[0-9;]*m//g' "$ke/logs/unit-8.5.log")
+if [ "$rc" -ge 1 ] && grep -q '^FAIL unit@8.5 (rc ' <<<"$out" && grep -q '^PASS composer-install@8.5' <<<"$out" \
+   && grep -q '^PASS jwt@8.5' <<<"$out" && grep -q 'No tests executed' <<<"$el"; then
+  echo "empty: an empty Unit suite is FAIL (rc $rc), prerequisites green, the log says: $(grep -m1 'No tests executed' <<<"$el")"
+else
+  bad=1; echo "empty: an empty Unit suite was not shown failing as an empty suite (rc $rc)"; [ -n "$el" ] && tail -n 5 <<<"$el" | sed 's/^/  unit log: /'
+fi
 [ "$bad" = 0 ] && echo "local-gate-red: ok (control green, planted red rc $rc)" || echo "local-gate-red: BROKEN"
 exit "$bad"
