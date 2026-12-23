@@ -21,7 +21,8 @@
 # sees committed state only. --only runs just the named stages (their prerequisites run too). --keep leaves the
 # work dir in place and prints its path. LOCAL_GATE_TMP sets where work dirs go (default ~/.cache/car-coop-gate).
 # The dependency-review job of the workflow is a GitHub service and has no local equivalent; it is not run here.
-# Parity with tests.yml is checked, not asserted: --parity parses the workflow (python3-yaml) and fails when any job
+# Parity with tests.yml is checked, not asserted: --parity parses the workflow (python3-yaml, read as YAML 1.2 does:
+# only true/false are booleans, a repeated key is an error) and fails when any job
 # or step differs from WORKFLOW_CANON below, when its phpunit run: steps differ from RUN_STEPS, or when the matrix,
 # extensions or node-version differ from PHP_IMAGE's keys, EXTENSIONS and NODE_IMAGE (local-gate-red.sh runs it, plus
 # two valid drifted copies that must fail). Differences, on purpose: the two audits run once (they read only the
@@ -76,14 +77,29 @@ try:
     import yaml
 except Exception as e:
     print("parity: UNMEASURED (python3 yaml module missing: %s)" % e); sys.exit(69)
+# GitHub Actions reads YAML 1.2: only true/false are booleans (on, yes, off stay strings), and a key may not repeat.
+class Loader(yaml.SafeLoader):
+    pass
+Loader.yaml_implicit_resolvers = {c: [(t, r) for t, r in rs if t != "tag:yaml.org,2002:bool"]
+                                  for c, rs in yaml.SafeLoader.yaml_implicit_resolvers.items()}
+import re
+Loader.add_implicit_resolver("tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"), list("tTfF"))
+def no_dupes(loader, node, deep=False):
+    seen = set()
+    for kn, _ in node.value:
+        k = loader.construct_object(kn, deep=deep)
+        if k in seen: raise yaml.constructor.ConstructorError(None, None, "duplicate key %r" % (k,), kn.start_mark)
+        seen.add(k)
+    return loader.construct_mapping(node, deep=deep)
+Loader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, no_dupes)
 mode, path = sys.argv[1], sys.argv[2]
 try:
     with open(path) as f:
-        doc = yaml.safe_load(f)
+        doc = yaml.load(f, Loader=Loader)
 except Exception as e:
     print("parity: the workflow does not parse as YAML: %s" % str(e).splitlines()[0]); sys.exit(1)
 def keys(o):
-    if isinstance(o, dict): return {("on" if k is True else str(k)): keys(v) for k, v in o.items()}
+    if isinstance(o, dict): return {str(k): keys(v) for k, v in o.items()}
     if isinstance(o, list): return [keys(v) for v in o]
     return o
 doc = keys(doc)
@@ -286,11 +302,15 @@ done
 [ "$audited" = 0 ] && want composer-audit && skip composer-audit "no PHP leg installed its dependencies"
 
 if want npm-audit; then
-  if mkdir "$work/npm" && cp "$work/src/package.json" "$work/src/package-lock.json" "$work/npm/"; then
+  # the manifests must be regular files in the copy: cp follows a symlink on the HOST, so a link to a file outside the
+  # tree would carry that file into the container
+  if [ -f "$work/src/package.json" ] && [ ! -L "$work/src/package.json" ] && [ -f "$work/src/package-lock.json" ] \
+     && [ ! -L "$work/src/package-lock.json" ] && mkdir "$work/npm" \
+     && cp -P "$work/src/package.json" "$work/src/package-lock.json" "$work/npm/"; then
     run "$NODE_IMAGE" bridge "$work/npm" -- npm audit --package-lock-only >"$logs/npm-audit.log" 2>&1
     report npm-audit $? "$logs/npm-audit.log"
   else
-    skip npm-audit "package.json or package-lock.json missing from the tree"
+    skip npm-audit "package.json or package-lock.json missing from the tree, or not a regular file"
   fi
 fi
 
