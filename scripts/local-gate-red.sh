@@ -11,7 +11,9 @@
 #   5. secrets (review rounds 3 #3, 4 #1 #3): .env.local.php and the other local secret files, at the root and nested,
 #      reach neither the --src copy nor the default (git archive) copy, even when tracked; the archive case runs THIS
 #      checkout's local-gate.sh; each run must have reached its npm-audit stage; a package-lock.json that is a symlink
-#      to a file outside the tree is refused (npm-audit FAIL, skipped) and its target never reaches the npm dir
+#      to a file outside the tree is refused (npm-audit FAIL, skipped, by the manifest check) and no npm dir is made;
+#      npm must itself have run (PASS or npm's report), and seccheck refuses a docker failure (its own control);
+#      --src, --php and --only given twice exit 64
 #   6. empty suite (review rounds 3 #7, 4 #2): with every test removed from tests/Unit, unit@8.5 is FAIL with its
 #      prerequisites PASS (not skipped) and the unit log saying no tests were executed
 #   7. parity (review round 4 #4): a top-level on: renamed yes:, and a duplicated top-level key, both fail --parity
@@ -107,6 +109,9 @@ argcase "--php with a tab" --php $'8.5\t8.4' --only unit
 argcase "--only then --parity" --only unit --parity "$wf"
 argcase "--parity then --only" --parity "$wf" --only unit
 argcase "--keep with --parity" --keep --parity "$wf"
+argcase "--php twice" --php 8.4 --php 8.5 --only unit          # r5 f6: the second used to replace the first
+argcase "--only twice" --only unit --only npm-audit
+argcase "--src twice" --src "$t" --src "$t" --only npm-audit
 
 # secrets: planted local secret files never reach the copy under test, on either path, at the root or nested
 SECRETS=".env.local .env.test.local .env.local.php config/jwt/private.pem auth.json .npmrc config/secrets/prod/prod.decrypt.private.php
@@ -116,14 +121,24 @@ kept_run() {  # kept_run GATE-TMP: the one kept run dir, or empty
   local runs; shopt -s nullglob; runs=("$1"/run.*); shopt -u nullglob
   [ "${#runs[@]}" = 1 ] && [ -d "${runs[0]}" ] && echo "${runs[0]}"
 }
-seccheck() {  # seccheck LABEL GATE-TMP OUT: the run reached npm-audit and its kept src has none of SECRETS
+seccheck() {  # seccheck LABEL GATE-TMP OUT: the run reached npm-audit, npm itself ran, and its kept src has none of SECRETS
   local k f left=""; k=$(kept_run "$2")
   if [ -z "$k" ] || [ ! -f "$k/src/composer.json" ]; then bad=1; echo "secrets: $1: no kept copy to read"; return; fi
   if grep -q '^FAIL setup' "$3" || ! grep -Eq '^(PASS npm-audit|FAIL npm-audit \(rc )' "$3"; then
     bad=1; echo "secrets: $1: the run did not reach its npm-audit stage:"; sed 's/^/  /' "$3" | head -n 5; return; fi
+  # r5 f3: a docker, pull or start failure also reports "FAIL npm-audit (rc N)"; npm must have run: PASS, or npm's own report
+  if ! grep -q '^PASS npm-audit' "$3" && ! grep -Eq '^# npm audit report|found [0-9]+ vulnerabilit|^[0-9]+ vulnerabilit' "$k/logs/npm-audit.log" 2>/dev/null; then
+    bad=1; echo "secrets: $1: npm-audit failed without npm's own report (docker or image failure?), so the container never ran npm:"; tail -n 3 "$k/logs/npm-audit.log" 2>&1 | sed 's/^/  /'; return; fi
   for f in $SECRETS; do [ -e "$k/src/$f" ] && left="$left $f"; done
   if [ -z "$left" ]; then echo "secrets: $1: none of the planted files is in the copy; npm-audit ran"; else bad=1; echo "secrets: $1: in the copy:$left"; fi
 }
+# seccheck's own control (r5 f3): a run whose npm-audit "failed" because docker never started the container must not count
+sc="$r/sec-ctl"; mkdir -p "$sc/gate/run.ctl/src" "$sc/gate/run.ctl/logs" && : >"$sc/gate/run.ctl/src/composer.json" \
+  && echo "docker: Error response from daemon: failed to create task for container: exit status 1" >"$sc/gate/run.ctl/logs/npm-audit.log" \
+  && printf 'FAIL npm-audit (rc 125)\nlocal-gate: 1 failed stage(s)\n' >"$sc/out" || { bad=1; echo "secrets: BROKEN (seccheck control)"; }
+ctl=$(bad=0; seccheck "control: docker failure" "$sc/gate" "$sc/out"; echo "bad=$bad")
+if grep -q 'without npm.s own report' <<<"$ctl" && grep -qx 'bad=1' <<<"$ctl"; then echo "secrets: seccheck refuses a docker failure as proof that npm ran"
+else bad=1; echo "secrets: seccheck took a docker failure as npm having run:"; sed 's/^/  /' <<<"$ctl"; fi
 s1="$r/sec-src"; mkdir -p "$s1/gate" && cp -a "$t" "$s1/tree" && plant_secrets "$s1/tree" || { bad=1; echo "secrets: BROKEN (plant for --src)"; }
 LOCAL_GATE_TMP="$s1/gate" bash "$here/scripts/local-gate.sh" --src "$s1/tree" --only npm-audit --keep >"$s1/out" 2>&1
 seccheck "--src" "$s1/gate" "$s1/out"
@@ -137,11 +152,16 @@ if git -C "$here" archive HEAD | { mkdir "$s2/repo" && tar -C "$s2/repo" -xf -; 
   seccheck "git archive (tracked)" "$s2/gate" "$s2/out"
 else bad=1; echo "secrets: BROKEN (tracked plant for the archive path)"; fi
 # a manifest that is a symlink to a host file outside the tree must not be followed into the npm dir
-s3="$r/sec-link"; mkdir -p "$s3/gate" && cp -a "$t" "$s3/tree" && echo planted-outside-target >"$s3/outside.json" \
+# the marker is made at run time: a literal would sit in this script, which is itself in the tree under test
+mk="outside-$-$RANDOM-$RANDOM"
+s3="$r/sec-link"; mkdir -p "$s3/gate" && cp -a "$t" "$s3/tree" && echo "$mk" >"$s3/outside.json" \
   && rm -f "$s3/tree/package-lock.json" && ln -s "$s3/outside.json" "$s3/tree/package-lock.json" || { bad=1; echo "secrets: BROKEN (symlink plant)"; }
 LOCAL_GATE_TMP="$s3/gate" bash "$here/scripts/local-gate.sh" --src "$s3/tree" --only npm-audit --keep >"$s3/out" 2>&1
 k3=$(kept_run "$s3/gate")
-if grep -q '^FAIL npm-audit (skipped' "$s3/out" && [ -n "$k3" ] && ! grep -rqs planted-outside-target "$k3/npm"; then
+# r5 f7: the refusal must be the manifest check's own (not a failed copy), and the npm dir must not exist at all (a grep
+# on a missing dir errors, and its negation used to read as absence)
+if grep -qF 'FAIL npm-audit (skipped: package.json or package-lock.json missing from the tree, or not a regular file)' "$s3/out" \
+   && [ -n "$k3" ] && [ -d "$k3/src" ] && [ ! -e "$k3/npm" ] && ! grep -rqsF -- "$mk" "$k3"; then
   echo "secrets: a symlinked package-lock.json is refused and its target is not copied"
 else bad=1; echo "secrets: a symlinked package-lock.json was followed or not refused:"; sed 's/^/  /' "$s3/out" | head -n 5; fi
 

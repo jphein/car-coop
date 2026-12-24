@@ -34,19 +34,20 @@
 # secrets and keys at any depth: .env.local, .env.*.local, .env.local.php, config/jwt, auth.json, .npmrc and
 # config/secrets/*/*.decrypt.private.php (and the setup fails if any of them is still in the copy); --keep leaves the work dir, the generated JWT keys included, on disk.
 # Fail closed: --only must be a comma list of known stages (no empty item, no spaces); --php must be one line of
-# X.Y versions, each pinned below, none twice; --parity takes no other option; any setup step that does not work is a failure; a stage that cannot run
+# X.Y versions, each pinned below, none twice; --src, --php and --only each at most once; --parity takes no other option; any setup step that does not work is a failure; a stage that cannot run
 # because something before it failed is reported FAIL (skipped) and counted.
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-src="" phps="8.5 8.4" only="" only_set=0 keep=0 parity="" parity_set=0 exec_opt=""
+src="" src_set=0 phps="8.5 8.4" php_set=0 only="" only_set=0 keep=0 parity="" parity_set=0 exec_opt=""
+twice() { echo "local-gate: $1 given twice (the second would silently replace the first)" >&2; exit 64; }   # xreview r5 on #22 f6
 while [ $# -gt 0 ]; do
   case "$1" in
     --parity) parity_set=1; parity=$here/.github/workflows/tests.yml
               if [ $# -ge 2 ] && [ "${2#--}" = "$2" ]; then parity=$2; shift; fi; shift ;;
-    --src) src=${2:?--src needs a dir}; exec_opt=$1; shift 2 ;;
-    --php) phps=${2?--php needs versions}; exec_opt=$1; shift 2 ;;
-    --only) only=${2?--only needs stages}; only_set=1; exec_opt=$1; shift 2 ;;
+    --src) [ "$src_set" = 0 ] || twice --src; src=${2:?--src needs a dir}; src_set=1; exec_opt=$1; shift 2 ;;
+    --php) [ "$php_set" = 0 ] || twice --php; phps=${2?--php needs versions}; php_set=1; exec_opt=$1; shift 2 ;;
+    --only) [ "$only_set" = 0 ] || twice --only; only=${2?--only needs stages}; only_set=1; exec_opt=$1; shift 2 ;;
     --keep) keep=1; exec_opt=$1; shift ;;
     -h|--help) sed -n '2,37p' "$0"; exit 0 ;;
     *) echo "local-gate: unknown argument: $1" >&2; exit 64 ;;
@@ -303,14 +304,15 @@ done
 
 if want npm-audit; then
   # the manifests must be regular files in the copy: cp follows a symlink on the HOST, so a link to a file outside the
-  # tree would carry that file into the container
-  if [ -f "$work/src/package.json" ] && [ ! -L "$work/src/package.json" ] && [ -f "$work/src/package-lock.json" ] \
-     && [ ! -L "$work/src/package-lock.json" ] && mkdir "$work/npm" \
-     && cp -P "$work/src/package.json" "$work/src/package-lock.json" "$work/npm/"; then
+  # tree would carry that file into the container. A refused manifest and a failed copy are told apart (r5 f7).
+  if ! { [ -f "$work/src/package.json" ] && [ ! -L "$work/src/package.json" ] && [ -f "$work/src/package-lock.json" ] \
+         && [ ! -L "$work/src/package-lock.json" ]; }; then
+    skip npm-audit "package.json or package-lock.json missing from the tree, or not a regular file"
+  elif ! { mkdir "$work/npm" && cp -P "$work/src/package.json" "$work/src/package-lock.json" "$work/npm/"; }; then
+    skip npm-audit "setup: could not copy the manifests into $work/npm"
+  else
     run "$NODE_IMAGE" bridge "$work/npm" -- npm audit --package-lock-only >"$logs/npm-audit.log" 2>&1
     report npm-audit $? "$logs/npm-audit.log"
-  else
-    skip npm-audit "package.json or package-lock.json missing from the tree, or not a regular file"
   fi
 fi
 
