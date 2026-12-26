@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Enum\CarActivity;
 use App\Form\RegistrationFormType;
 use App\Message\Event\InvitationAcceptedEvent;
 use App\Repository\InvitationRepository;
@@ -250,6 +251,7 @@ class RegistrationController extends AbstractController
                 $refreshTokens->revokeAllActiveForUser($user, new \DateTimeImmutable());
             }
             $user->addUserType($userType);
+            $car->recordActivity(CarActivity::MemberJoined);
             // The email-locked form replaces any previously chosen password.
             $user->setIsVerified(true);
 
@@ -319,6 +321,7 @@ class RegistrationController extends AbstractController
             }
         }
         $user->addUserType($userType);
+        $car->recordActivity(CarActivity::MemberJoined);
         $entityManager->remove($invite);
         $entityManager->flush();
 
