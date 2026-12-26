@@ -139,7 +139,7 @@ final class BookingApprovalChannelsScenarioTest extends ScenarioTestCase
         $this->client->loginUser($member);
 
         $crawler = $this->client->request('GET', '/admin/car/edit');
-        $form = $crawler->filter('form[name="car_form"]')->form();
+        $form = $crawler->filterXPath('//form[.//*[starts-with(@name,"car_form[")]]')->form();
         $values = $form->getPhpValues();
         $values['car_form']['bookingApproval'] = '0';
         unset($values['car_form']['bookingApproval']);
@@ -156,7 +156,7 @@ final class BookingApprovalChannelsScenarioTest extends ScenarioTestCase
         $this->client->loginUser($member);
 
         $crawler = $this->client->request('GET', '/admin/car/edit');
-        $values = $crawler->filter('form[name="car_form"]')->form()->getPhpValues();
+        $values = $crawler->filterXPath('//form[.//*[starts-with(@name,"car_form[")]]')->form()->getPhpValues();
         $values['car_form']['bookingApproval'] = '1';
         $this->client->request('POST', '/admin/car/edit', $values);
         $this->em()->clear();
@@ -169,7 +169,7 @@ final class BookingApprovalChannelsScenarioTest extends ScenarioTestCase
         $this->client->loginUser($owner);
 
         $crawler = $this->client->request('GET', '/admin/car/edit');
-        $values = $crawler->filter('form[name="car_form"]')->form()->getPhpValues();
+        $values = $crawler->filterXPath('//form[.//*[starts-with(@name,"car_form[")]]')->form()->getPhpValues();
         unset($values['car_form']['bookingApproval']);
         $this->client->request('POST', '/admin/car/edit', $values);
         $this->em()->clear();
