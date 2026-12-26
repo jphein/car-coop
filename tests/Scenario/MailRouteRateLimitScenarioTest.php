@@ -200,12 +200,14 @@ final class MailRouteRateLimitScenarioTest extends ScenarioTestCase
             $procs[] = [$proc, $pipes];
         }
         $accepted = 0;
+        $errors = '';
         foreach ($procs as [$proc, $pipes]) {
             $accepted += substr_count((string) stream_get_contents($pipes[1]), 'Y');
+            $errors .= (string) stream_get_contents($pipes[2]);
             proc_close($proc);
         }
 
-        self::assertSame(3, $accepted, 'ten simultaneous requests for one address: exactly the cap, not more');
+        self::assertSame(3, $accepted, 'ten simultaneous requests for one address: exactly the cap, not more. ' . substr($errors, 0, 600));
     }
 
     public function testResendCountsTheStoredAddressNotTheSpelling(): void
