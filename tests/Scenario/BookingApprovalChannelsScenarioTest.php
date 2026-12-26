@@ -132,4 +132,87 @@ final class BookingApprovalChannelsScenarioTest extends ScenarioTestCase
 
         self::assertResponseStatusCodeSame(404);
     }
+
+    public function testNonAdminCannotSwitchApprovalOffThroughTheCarForm(): void
+    {
+        [, $member, $car] = $this->approvalCar();
+        $this->client->loginUser($member);
+
+        $crawler = $this->client->request('GET', '/admin/car/edit');
+        $form = $crawler->filter('form[name="car_form"]')->form();
+        $values = $form->getPhpValues();
+        $values['car_form']['bookingApproval'] = '0';
+        unset($values['car_form']['bookingApproval']);
+        $this->client->request('POST', '/admin/car/edit', $values);
+        $this->em()->clear();
+        self::assertTrue($this->em()->getRepository(Car::class)->find($car->getId())->isBookingApproval());
+    }
+
+    public function testNonAdminCannotSwitchApprovalOnThroughTheCarForm(): void
+    {
+        [, $member, $car] = $this->approvalCar();
+        $car->setBookingApproval(false);
+        $this->em()->flush();
+        $this->client->loginUser($member);
+
+        $crawler = $this->client->request('GET', '/admin/car/edit');
+        $values = $crawler->filter('form[name="car_form"]')->form()->getPhpValues();
+        $values['car_form']['bookingApproval'] = '1';
+        $this->client->request('POST', '/admin/car/edit', $values);
+        $this->em()->clear();
+        self::assertFalse($this->em()->getRepository(Car::class)->find($car->getId())->isBookingApproval());
+    }
+
+    public function testAdminCanSwitchApprovalThroughTheCarForm(): void
+    {
+        [$owner, , $car] = $this->approvalCar();
+        $this->client->loginUser($owner);
+
+        $crawler = $this->client->request('GET', '/admin/car/edit');
+        $values = $crawler->filter('form[name="car_form"]')->form()->getPhpValues();
+        unset($values['car_form']['bookingApproval']);
+        $this->client->request('POST', '/admin/car/edit', $values);
+        $this->em()->clear();
+        self::assertFalse($this->em()->getRepository(Car::class)->find($car->getId())->isBookingApproval());
+    }
+
+    public function testBookingWithoutEditorOnAnApprovalCarFailsClosed(): void
+    {
+        [, $member, $car] = $this->approvalCar();
+        $b = new Booking();
+        $b->setCar($car);
+        $b->setUser($member);
+        $b->setStatus('fixed');
+        $b->setTitle('No editor');
+        $b->setStartDate(new \DateTime('+40 days'));
+        $b->setEndDate(new \DateTime('+41 days'));
+        static::getContainer()->get(\App\Service\BookingService::class)->createBooking($b);
+
+        self::assertSame('requested', $b->getStatus());
+    }
+
+    public function testMemberCannotSetDeclinedOrRequestedByHandWhenApprovalIsOff(): void
+    {
+        [, $member, $car] = $this->approvalCar();
+        $car->setBookingApproval(false);
+        $this->em()->flush();
+        $b = new Booking();
+        $b->setCar($car);
+        $b->setUser($member);
+        $b->setEditor($member);
+        $b->setStatus('declined');
+        $b->setTitle('Hide me');
+        $b->setStartDate(new \DateTime('+40 days'));
+        $b->setEndDate(new \DateTime('+41 days'));
+        static::getContainer()->get(\App\Service\BookingService::class)->createBooking($b);
+
+        self::assertSame('fixed', $b->getStatus());
+    }
+
+    public function testDecisionNoteIsNotInTheApiReadGroup(): void
+    {
+        $attrs = (new \ReflectionProperty(Booking::class, 'decisionNote'))->getAttributes(\Symfony\Component\Serializer\Annotation\Groups::class);
+        $groups = $attrs ? $attrs[0]->getArguments()[0] : [];
+        self::assertNotContains('booking:read', (array) $groups);
+    }
 }
