@@ -6,6 +6,7 @@ use App\Entity\Car;
 use App\Service\CurrencyService;
 use App\Service\FileUploaderService;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\FileType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
@@ -103,6 +104,15 @@ class CarFormType extends AbstractType
                     'required' => false,
                     'placeholder' => 'car.form.fueltype.placeholder',
                     'label' => 'car.form.fueltype',
+                ]
+            )
+            ->add(
+                'bookingApproval',
+                CheckboxType::class,
+                [
+                    'required' => false,
+                    'label' => 'car.booking_approval.label',
+                    'help' => 'car.booking_approval.help',
                 ]
             )
         ;
