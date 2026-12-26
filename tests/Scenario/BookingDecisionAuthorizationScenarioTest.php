@@ -43,7 +43,7 @@ final class BookingDecisionAuthorizationScenarioTest extends ScenarioTestCase
         return $node->count() ? (string) $node->attr('value') : 'no-token-on-the-page';
     }
 
-    private function status(int $id): string
+    private function statusOf(int $id): string
     {
         $this->em()->clear();
 
@@ -62,7 +62,7 @@ final class BookingDecisionAuthorizationScenarioTest extends ScenarioTestCase
             $this->client->request('POST', "/admin/booking/$id/$action", ['_token' => $token]);
             self::assertResponseStatusCodeSame(403);
         }
-        self::assertSame('requested', $this->status($id));
+        self::assertSame('requested', $this->statusOf($id));
     }
 
     public function testUserWithoutACarCannotDecide(): void
@@ -73,7 +73,7 @@ final class BookingDecisionAuthorizationScenarioTest extends ScenarioTestCase
         $this->client->request('POST', "/admin/booking/$id/approve", ['_token' => 'whatever']);
 
         self::assertResponseStatusCodeSame(403);
-        self::assertSame('requested', $this->status($id));
+        self::assertSame('requested', $this->statusOf($id));
     }
 
     public function testAnAlreadyDecidedRequestIsNotChangedByAStalePage(): void
@@ -85,7 +85,7 @@ final class BookingDecisionAuthorizationScenarioTest extends ScenarioTestCase
         $decline = $this->token($id, 'decline');
 
         $this->client->request('POST', "/admin/booking/$id/approve", ['_token' => $approve]);
-        self::assertSame('fixed', $this->status($id));
+        self::assertSame('fixed', $this->statusOf($id));
 
         $this->client->request('POST', "/admin/booking/$id/decline", ['_token' => $decline, 'note' => 'too late']);
         $this->em()->clear();
