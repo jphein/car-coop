@@ -111,7 +111,6 @@ class Booking
     /** Optional reason an admin gave when declining a request. */
     #[ORM\Column(type: 'string', length: 255, nullable: true)]
     #[Assert\Length(max: 255)]
-    #[Groups(['booking:read'])]
     private ?string $decisionNote = null;
 
     public function getDecisionNote(): ?string

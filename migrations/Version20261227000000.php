@@ -22,6 +22,10 @@ final class Version20261227000000 extends AbstractMigration
 
     public function down(Schema $schema): void
     {
+        // Older code knows only fixed and maybe and reads anything else as confirmed: open requests become
+        // tentative, declined requests (never a slot) are removed.
+        $this->addSql("UPDATE booking SET status = 'maybe' WHERE status = 'requested'");
+        $this->addSql("DELETE FROM booking WHERE status = 'declined'");
         $this->addSql('ALTER TABLE car DROP booking_approval');
         $this->addSql('ALTER TABLE booking DROP decision_note');
     }

@@ -111,6 +111,8 @@ class CarFormType extends AbstractType
                 CheckboxType::class,
                 [
                     'required' => false,
+                    // Only a car admin may change the switch: disabled fields ignore what is submitted.
+                    'disabled' => !$options['approval_editable'],
                     'label' => 'car.booking_approval.label',
                     'help' => 'car.booking_approval.help',
                 ]
@@ -159,10 +161,12 @@ class CarFormType extends AbstractType
         $resolver->setDefaults([
             'data_class'             => Car::class,
             'mileage_disabled'       => false,
+            'approval_editable'      => false,
             'currency_disabled'      => false,
             'show_fuel_consumption'  => true,
         ]);
         $resolver->setAllowedTypes('mileage_disabled', 'bool');
+        $resolver->setAllowedTypes('approval_editable', 'bool');
         $resolver->setAllowedTypes('currency_disabled', 'bool');
         $resolver->setAllowedTypes('show_fuel_consumption', 'bool');
     }

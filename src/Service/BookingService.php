@@ -25,8 +25,17 @@ class BookingService
     {
         $car = $booking->getCar();
         $actor = $booking->getEditor();
-        if ($car?->isBookingApproval() && $actor instanceof User && !$car->isAdminUser($actor)) {
+        $admin = $actor instanceof User && $car !== null && $car->isAdminUser($actor);
+        if ($admin || $car === null) {
+            return;
+        }
+        if ($car->isBookingApproval()) {
+            // Fail closed: no known editor counts as a non-admin.
             $booking->setStatus('requested');
+            $booking->setDecisionNote(null);
+        } elseif (!in_array($booking->getStatus(), ['fixed', 'maybe'], true)) {
+            // Requested and declined are admin decisions; a member cannot set them by hand (API, CalDAV).
+            $booking->setStatus('fixed');
             $booking->setDecisionNote(null);
         }
     }
