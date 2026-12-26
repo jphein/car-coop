@@ -247,7 +247,8 @@ class CarAdminController extends AbstractController
                 'car'                           => $carObj,
                 'handbook'                      => $carObj->getHandbook(),
                 'canManageHandbook'             => $carObj->canManageHandbook($user),
-                'bookings'                      => $bookingRepo->findByCar(new \DateTime(), $lastDayOfYear, $carObj, 3),
+                // upcoming = the next year, not "until 31 December" (in late December that hid every January booking)
+                'bookings'                      => $bookingRepo->findByCar(new \DateTime(), new \DateTime('+1 year'), $carObj, 3),
                 'distanceTravelled'             => $carObj->getDistanceTravelled($firstDayOfYear, $lastDayOfYear),
                 'moneySpent'                    => $carObj->getMoneySpent($firstDayOfYear, $lastDayOfYear),
                 'moneySpentFuel'                => $carObj->getMoneySpent($firstDayOfYear, $lastDayOfYear, 'fuel'),

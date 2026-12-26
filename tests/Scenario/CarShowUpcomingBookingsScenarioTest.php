@@ -26,6 +26,25 @@ final class CarShowUpcomingBookingsScenarioTest extends ScenarioTestCase
         self::assertSame(['Sooner booking', 'Later booking'], $titles);
     }
 
+    /** Date-independent: the list used to stop at 31 December, hiding every booking of the next year. */
+    public function testUpcomingBookingsIncludeNextYear(): void
+    {
+        $user = $this->createUser('car-show-nextyear@test.local', name: 'Next Year Booker');
+        [$car] = $this->createCarMembership($user, 'Next Year Car');
+
+        $nextYear = (int) (new \DateTime())->format('Y') + 1;
+        $this->createBooking($car, $user, 'New year trip', $nextYear.'-01-02 10:00', $nextYear.'-01-02 12:00');
+
+        $this->client->loginUser($user);
+        $crawler = $this->client->request('GET', '/admin/car/show');
+
+        $titles = $crawler
+            ->filterXPath('//table[contains(@class, "mobile-data-table")]/tbody/tr/td[4]')
+            ->each(static fn($node) => trim($node->text()));
+
+        self::assertSame(['New year trip'], $titles);
+    }
+
     private function createBooking(\App\Entity\Car $car, \App\Entity\User $user, string $title, string $startDate, string $endDate): void
     {
         $booking = new Booking();
