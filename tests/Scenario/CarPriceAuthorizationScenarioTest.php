@@ -43,8 +43,9 @@ final class CarPriceAuthorizationScenarioTest extends ScenarioTestCase
     {
         [$admin, $member, $car, $crew] = $this->carWithMember();
         $this->addCostHistory($car, $admin, $member);
-        // The review page offers the button to every member, with a valid token for their own session.
-        $token = $this->acceptTokenAs($member);
+        // The page no longer offers members the button, so mint a valid token for the member's own session:
+        // a 403 can then only come from the admin check, never from the CSRF check.
+        $token = $this->sessionTokenAs($member, 'accept_review_prices');
         $this->client->request('POST', '/admin/car/review/accept-prices', ['_token' => $token]);
         self::assertResponseStatusCodeSame(403);
 
@@ -111,6 +112,24 @@ final class CarPriceAuthorizationScenarioTest extends ScenarioTestCase
         self::assertSame(1, $node->count(), 'the review page offers no price suggestion to accept');
 
         return (string) $node->attr('value');
+    }
+
+    private function sessionTokenAs(User $user, string $tokenId): string
+    {
+        $this->client->loginUser($user);
+        $this->client->request('GET', '/admin/car/review');
+        self::assertResponseIsSuccessful();
+        $request = $this->client->getRequest();
+        $stack = static::getContainer()->get('request_stack');
+        $stack->push($request);
+        try {
+            $token = static::getContainer()->get('security.csrf.token_manager')->getToken($tokenId)->getValue();
+            $request->getSession()->save();
+        } finally {
+            $stack->pop();
+        }
+
+        return $token;
     }
 
     private function priceOf(UserType $group): float
