@@ -11,8 +11,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * GHSA-f4fw-x2vr-6r6w: api-platform/core before 4.4.13 accepts a bare JSON string as the body of a write and resolves
  * it as the IRI of an existing item, which it loads without that item's Get security and hands to the operation as
  * its data (a create processor then rewrites the existing row). The fixed release refuses any root that is not an
- * object; 4.4.13 needs Symfony 7.4, so this app (Symfony 6.4) applies the same rule itself: a JSON write to /api whose
- * root is not an object answers 400 before API Platform reads or deserializes anything. IRIs stay valid for relations.
+ * object; 4.4.13 needs Symfony 7.4, so this app (Symfony 6.4) applies the same rule itself: a JSON write to an API
+ * Platform operation whose root is not an object answers 400 before API Platform reads or deserializes anything. IRIs stay valid for relations.
  * Remove once api-platform/core is at 4.4.13 or later.
  */
 final class ApiJsonRootObjectSubscriber implements EventSubscriberInterface
@@ -30,7 +30,9 @@ final class ApiJsonRootObjectSubscriber implements EventSubscriberInterface
         $request = $event->getRequest();
         if (!$event->isMainRequest()
             || !\in_array($request->getMethod(), self::WRITE_METHODS, true)
-            || !str_starts_with($request->getPathInfo(), '/api/')
+            // The same attribute API Platform's read and deserialize listeners act on; set by the router from the
+            // decoded path, so an encoded path (/%61pi/..., /api%2F...) cannot slip past a raw prefix test.
+            || !$request->attributes->has('_api_resource_class')
             || !str_contains(strtolower((string) $request->headers->get('Content-Type')), 'json')) {
             return;
         }
