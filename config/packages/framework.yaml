@@ -28,7 +28,7 @@ framework:
     trusted_headers: ['x-forwarded-for', 'x-forwarded-proto']
 
     # Absolute links (the invitation link to copy, invitation and other emails) take the request's Host. Set
-    # TRUSTED_HOSTS (one regex; several hosts by alternation, e.g. '^(cars|www)\\.example\\.org$') so a request with any other Host is refused
+    # TRUSTED_HOSTS (one regex; several hosts by alternation, e.g. '^(cars|www)\.example\.org$') so a request with any other Host is refused
     # with 400 before a link can carry it. Unset = every host accepted (upstream behaviour).
     trusted_hosts: '%env(TRUSTED_HOSTS)%'
 
