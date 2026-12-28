@@ -63,6 +63,37 @@ class BareIriBodyTest extends ApiTestCase
         self::assertStringNotContainsString('Another car', $response->getContent(false));
     }
 
+    /**
+     * The router and the firewall match the decoded path, so a percent-encoded path reaches the same operation.
+     * The HTTP test client normalizes %61 before sending, so these go straight to the kernel with the raw URI.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('encodedPaths')]
+    public function testAnEncodedPathIsRefusedToo(string $path): void
+    {
+        $before = static::expenseCount();
+        static::authClient(); // boots the kernel
+
+        $request = \Symfony\Component\HttpFoundation\Request::create($path, 'POST', [], [], [], [
+            'CONTENT_TYPE'       => 'application/ld+json',
+            'HTTP_ACCEPT'        => 'application/ld+json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.static::$token,
+        ], json_encode('/api/expenses/'.static::$ownExpenseId));
+        $response = static::$kernel->handle($request);
+
+        self::assertSame(400, $response->getStatusCode(), $path.' answered '.$response->getStatusCode());
+        static::em()->clear();
+        $row = static::em()->find(Expense::class, static::$ownExpenseId);
+        self::assertSame(static::$otherUserId, $row->getEditor()?->getId(), 'the existing row was rewritten via '.$path);
+        self::assertSame($before, static::expenseCount());
+    }
+
+    public static function encodedPaths(): iterable
+    {
+        yield 'encoded letter' => ['/%61pi/expenses'];
+        yield 'encoded slash'  => ['/api%2Fexpenses'];
+        yield 'both'           => ['/%61pi%2Fexpenses'];
+    }
+
     /** The control: an object body still creates a new expense. */
     public function testAnObjectBodyStillCreates(): void
     {
