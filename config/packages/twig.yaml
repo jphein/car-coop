@@ -8,6 +8,7 @@ twig:
         source_url: '%env(APP_SOURCE_URL)%'
         registration_open: '%app.registration_open%'
         bookings_enabled: '%app.bookings_enabled%'
+        active_car: '@App\Service\ActiveCarService'
 
 when@test:
     twig:

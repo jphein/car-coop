@@ -68,7 +68,11 @@
                                 </a>
                                 <ul class="dropdown-menu">
                                     <li><a class="dropdown-item" href="{{ path('app_car_new') }}">{{ 'car.add'|trans }}</a></li>
+                                    {# the edit page is for the active car's admins only #}
+                                    {% set navCar = active_car.activeCar %}
+                                    {% if navCar and navCar.isAdminUser(app.user) %}
                                     <li><a class="dropdown-item" href="{{ path('app_car_edit') }}">{{ 'car.manage'|trans }}</a></li>
+                                    {% endif %}
                                     <li><a class="dropdown-item" href="{{ path('app_user_list') }}">{{ 'user.manage'|trans }}</a></li>
                                     {% if is_granted('SERVER_ADMIN') %}
                                     <li><hr class="dropdown-divider"></li>
