@@ -80,6 +80,40 @@ final class CarPriceAuthorizationScenarioTest extends ScenarioTestCase
         self::assertNotSame(0.20, $this->priceOf($crew));
     }
 
+    /** Being an admin of one car gives no rights on another car the user only rides in. */
+    public function testAnAdminOfAnotherCarCannotSetThisCarsPrices(): void
+    {
+        [$admin, $member, $car, $crew] = $this->carWithMember();
+        $values = $this->pricingFormValuesAs($admin, $car);
+        $values['car_pricing_form']['fuelPrice'] = '9.99';
+        $this->createCarMembership($member, 'Member Own Car');
+
+        $this->client->loginUser($member);
+        $this->client->request('GET', '/admin/car/pricing/'.$car->getId());
+        self::assertResponseStatusCodeSame(403);
+        $this->client->request('POST', '/admin/car/pricing/'.$car->getId(), $values);
+        self::assertResponseStatusCodeSame(403);
+        $this->client->request('GET', '/admin/car/edit');
+        self::assertResponseStatusCodeSame(403);
+
+        self::assertSame(0.20, $this->priceOf($crew));
+    }
+
+    public function testAnAdminOfAnotherCarCannotAcceptThisCarsSuggestedPrices(): void
+    {
+        [$admin, $member, $car, $crew] = $this->carWithMember();
+        $this->addCostHistory($car, $admin, $member);
+        $this->createCarMembership($this->reloadUser('member@test.local'), 'Member Own Car');
+
+        $token = $this->sessionTokenAs($this->reloadUser('member@test.local'), 'accept_review_prices');
+        // the car the member is acting on is still the one where they are no admin
+        self::assertSame('Scenario Car', trim($this->client->getCrawler()->filterXPath('//*[@id="navbar-brand-name"]')->text()));
+        $this->client->request('POST', '/admin/car/review/accept-prices', ['_token' => $token]);
+        self::assertResponseStatusCodeSame(403);
+
+        self::assertSame(0.20, $this->priceOf($crew));
+    }
+
     /** @return array{User, User, Car, UserType} an admin in Crew (0.20) and a member in a priced group of their own */
     private function carWithMember(): array
     {
