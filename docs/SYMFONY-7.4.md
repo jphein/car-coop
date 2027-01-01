@@ -19,7 +19,7 @@ This is the plan to move the fork from Symfony 6.4 to 7.4 so api-platform can fo
 | 1 | serializer `AnnotationLoader` → `AttributeLoader` (since 6.4) | vendor: no annotation setting in `config/` | Goes with the bump; check again after step 3 |
 | 14 | Sabre interfaces "might add" return types: `App\CalDAV\CalendarBackend` (7), `PrincipalBackend` (6), `AuthBackend` (1) | app | Add native return types or `@return` (step 2) |
 | 1 | `EventSubscriberInterface::getSubscribedEvents()` → `array`, in `App\EventSubscriber\CalendarSubscriber` | app | Add `: array` (step 2) |
-| 2 | `DataTransformerInterface::transform()` / `reverseTransform()` → `mixed`, in `App\Form\DataTransformer\EmailToUserTransformer` | app | Add `: mixed` (step 2) |
+| 2 | `DataTransformerInterface::transform()` / `reverseTransform()` → `mixed`, in `App\Form\DataTransformer\EmailToUserTransformer` | app | Added `: mixed` in step 2 (#55); the class was unused and #56 removed it |
 
 So the app's own share is 17 return-type declarations, and every one is safe on 6.4. Not yet measured: deprecations raised only at runtime by the Api and Scenario suites. Step 2 runs them with `SYMFONY_DEPRECATIONS_HELPER=verbose` before it counts as done.
 
