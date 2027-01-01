@@ -59,13 +59,17 @@ final class NoDebugCallsTest extends TestCase
         $tokens = \PhpToken::tokenize($code);
         $lines = [];
         foreach ($tokens as $i => $token) {
-            if (!$token->is(\T_STRING) || !\in_array(strtolower($token->text), ['dd', 'dump', 'var_dump'], true)) {
+            // \dd is one T_NAME_FULLY_QUALIFIED token on PHP 8; Foo\dd (T_NAME_QUALIFIED) is another function
+            $name = $token->is(\T_NAME_FULLY_QUALIFIED) ? ltrim($token->text, '\\') : ($token->is(\T_STRING) ? $token->text : '');
+            if (!\in_array(strtolower($name), ['dd', 'dump', 'var_dump'], true)) {
                 continue;
             }
             for ($j = $i - 1; $j >= 0 && $tokens[$j]->isIgnorable(); --$j) {
             }
+            for ($k = $i + 1; isset($tokens[$k]) && $tokens[$k]->isIgnorable(); ++$k) {
+            }
             $prev = $tokens[$j] ?? null;
-            $next = $tokens[$i + 1] ?? null;
+            $next = $tokens[$k] ?? null;
             if ($prev?->is([\T_OBJECT_OPERATOR, \T_NULLSAFE_OBJECT_OPERATOR, \T_DOUBLE_COLON, \T_FUNCTION]) || '(' !== $next?->text) {
                 continue; // a method, a declaration, or not a call
             }
