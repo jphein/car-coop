@@ -117,7 +117,7 @@ class CalendarBackend extends AbstractBackend implements SyncSupport
         $objects = [];
         foreach ($uris as $uri) {
             $obj = $this->getCalendarObject($calendarId, $uri);
-            if ($obj !== false) {
+            if ($obj) { // false: not found; null: a booking without dates, left out as in getCalendarObjects()
                 $objects[] = $obj;
             }
         }
