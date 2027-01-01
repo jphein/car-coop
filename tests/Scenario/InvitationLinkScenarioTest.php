@@ -58,8 +58,9 @@ final class InvitationLinkScenarioTest extends ScenarioTestCase
     }
 
     /**
-     * The copied link and the invitation email are absolute URLs built from the request's Host. With TRUSTED_HOSTS set
-     * (the test environment trusts only localhost), a request carrying another Host is refused before any link renders.
+     * The copied link and the invitation email are absolute URLs under APP_HOMEPAGE_URL, whatever Host the request
+     * carried. TRUSTED_HOSTS stays a second line (the test environment trusts only localhost): a request carrying another
+     * Host is refused before any link renders.
      */
     public function testAForgedHostNeverShowsUpInTheCopiedLink(): void
     {
@@ -87,8 +88,8 @@ final class InvitationLinkScenarioTest extends ScenarioTestCase
         self::assertEmailCount(0);
     }
 
-    /** The control for the two above: the trusted host still gets its link, under that host. */
-    public function testTheTrustedHostStillGetsTheLinkUnderItsOwnName(): void
+    /** The copied link is under the configured homepage, not under the host the page was requested on (localhost). */
+    public function testTheCopiedLinkIsUnderTheConfiguredHomepageNotTheRequestHost(): void
     {
         [$admin] = $this->carWithPendingInvitation();
         $this->client->loginUser($admin);
@@ -96,10 +97,51 @@ final class InvitationLinkScenarioTest extends ScenarioTestCase
         $page = $this->client->request('GET', '/admin/user/list');
 
         self::assertResponseIsSuccessful();
+        self::assertNotSame('http://localhost', $this->homepage(), 'control: the configured homepage differs from the request host');
         self::assertSame(
-            'http://localhost/register/invited/'.self::HASH,
+            $this->homepage().'/register/invited/'.self::HASH,
             (string) $page->filterXPath('//input[@data-clipboard-target="source"]')->attr('value')
         );
+    }
+
+    public function testTheInvitationEmailLinksUnderTheConfiguredHomepage(): void
+    {
+        $email = $this->inviteFromTheForm('homepage-new@test.local');
+
+        self::assertEmailHtmlBodyContains($email, $this->homepage().'/register/invited/');
+        self::assertEmailHtmlBodyNotContains($email, 'http://localhost/');
+    }
+
+    public function testTheInvitationEmailToAVerifiedUserLinksUnderTheConfiguredHomepage(): void
+    {
+        $this->createUser('homepage-existing@test.local');
+
+        $email = $this->inviteFromTheForm('homepage-existing@test.local');
+
+        self::assertEmailHtmlBodyContains($email, $this->homepage().'/invite/accept/');
+        self::assertEmailHtmlBodyNotContains($email, 'http://localhost/');
+    }
+
+    private function homepage(): string
+    {
+        return rtrim((string) static::getContainer()->getParameter('app.homepage_url'), '/');
+    }
+
+    private function inviteFromTheForm(string $address): \Symfony\Component\Mime\Email
+    {
+        [$admin] = $this->carWithPendingInvitation();
+        $this->client->loginUser($admin);
+        $page = $this->client->request('GET', '/admin/user/invite');
+        $form = $page->filterXPath('//form[.//select]')->form();
+        $form['form[entries][0][email]'] = $address;
+        $this->client->submit($form);
+
+        foreach (self::getMailerMessages() as $message) {
+            if ($message instanceof \Symfony\Component\Mime\Email && $address === $message->getTo()[0]->getAddress()) {
+                return $message;
+            }
+        }
+        self::fail('no invitation email went to '.$address);
     }
 
     /** @return array{User, UserType, UserType} the admin (inviter), the admin group, and a plain member group */
