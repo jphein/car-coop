@@ -28,14 +28,17 @@ final class BrandCreditLandmarkScenarioTest extends ScenarioTestCase
 
     private function assertCreditIsANamedRegion(Crawler $crawler): void
     {
+        // XPath, not CSS selectors: symfony/css-selector is not installed.
+        $isCredit = 'contains(concat(" ", normalize-space(@class), " "), " tp-credit ")';
+
         self::assertResponseIsSuccessful();
-        $credit = $crawler->filter('.tp-credit');
+        $credit = $crawler->filterXPath('//*['.$isCredit.']');
         self::assertCount(1, $credit, 'control: the page renders the credit bar');
         self::assertSame('section', $credit->nodeName());
 
         $labelledBy = (string) $credit->attr('aria-labelledby');
         self::assertNotSame('', $labelledBy, 'a section is a region landmark only with an accessible name');
-        self::assertNotSame('', trim($crawler->filter('#'.$labelledBy)->text('')), 'the label names the brand');
-        self::assertCount(0, $crawler->filter('.tp-credit')->ancestors()->filter('footer'), 'not nested in the upstream footer');
+        self::assertNotSame('', trim($crawler->filterXPath(sprintf('//*[@id="%s"]', $labelledBy))->text('')), 'the label names the brand');
+        self::assertCount(0, $crawler->filterXPath('//footer//*['.$isCredit.']'), 'not nested in the upstream footer');
     }
 }
