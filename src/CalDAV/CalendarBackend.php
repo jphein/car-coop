@@ -39,7 +39,7 @@ class CalendarBackend extends AbstractBackend implements SyncSupport
     // Calendar collection methods
     // -------------------------------------------------------------------------
 
-    public function getCalendarsForUser($principalUri)
+    public function getCalendarsForUser($principalUri): array
     {
         $user = $this->getUserFromPrincipal($principalUri);
         if (!$user) {
@@ -73,7 +73,7 @@ class CalendarBackend extends AbstractBackend implements SyncSupport
         return $calendars;
     }
 
-    public function createCalendar($principalUri, $calendarUri, array $properties)
+    public function createCalendar($principalUri, $calendarUri, array $properties): mixed
     {
         throw new Forbidden('Creating calendars is not supported.');
     }
@@ -87,7 +87,7 @@ class CalendarBackend extends AbstractBackend implements SyncSupport
     // Calendar object methods
     // -------------------------------------------------------------------------
 
-    public function getCalendarObjects($calendarId)
+    public function getCalendarObjects($calendarId): array
     {
         $bookings = $this->bookingRepository->findBy(['car' => $calendarId, 'status' => ['fixed', 'maybe', 'requested']], ['startDate' => 'ASC']);
 
@@ -96,6 +96,7 @@ class CalendarBackend extends AbstractBackend implements SyncSupport
         ));
     }
 
+    /** @return array<string, mixed>|false|null the object, false when the car or the booking is not found */
     public function getCalendarObject($calendarId, $objectUri)
     {
         $id = $this->parseBookingId($objectUri);
@@ -111,7 +112,7 @@ class CalendarBackend extends AbstractBackend implements SyncSupport
         return $this->bookingToObjectInfo($booking);
     }
 
-    public function getMultipleCalendarObjects($calendarId, array $uris)
+    public function getMultipleCalendarObjects($calendarId, array $uris): array
     {
         $objects = [];
         foreach ($uris as $uri) {
@@ -124,7 +125,7 @@ class CalendarBackend extends AbstractBackend implements SyncSupport
         return $objects;
     }
 
-    public function createCalendarObject($calendarId, $objectUri, $calendarData)
+    public function createCalendarObject($calendarId, $objectUri, $calendarData): ?string
     {
         $car = $this->carRepository->find($calendarId);
         if (!$car) {
@@ -174,7 +175,7 @@ class CalendarBackend extends AbstractBackend implements SyncSupport
         }
     }
 
-    public function updateCalendarObject($calendarId, $objectUri, $calendarData)
+    public function updateCalendarObject($calendarId, $objectUri, $calendarData): ?string
     {
         $id = $this->parseBookingId($objectUri);
         $booking = $id ? $this->bookingRepository->find($id) : null;

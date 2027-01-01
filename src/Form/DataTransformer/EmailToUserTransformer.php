@@ -17,7 +17,7 @@ class EmailToUserTransformer implements DataTransformerInterface
         $this->em = $em;
     }
 
-    public function transform($user)
+    public function transform($user): mixed
     {
         if (null === $user) {
             return '';
@@ -30,7 +30,7 @@ class EmailToUserTransformer implements DataTransformerInterface
         return $user->getEmail();
     }
 
-    public function reverseTransform(mixed $email)
+    public function reverseTransform(mixed $email): mixed
     {
         dd('reverseTransform', $email);
         if (!$email) {
