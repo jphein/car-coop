@@ -66,6 +66,19 @@ test.describe('car handbook', () => {
       await handbookImage.click();
       await expect(page.locator('#photoModal')).toBeVisible();
       await expect(page.locator('#photoModalImg')).toHaveAttribute('src', handbookImageSrc);
+
+      // The same when the image has loaded before the page script runs: hold photo-modal.js back so the image
+      // is complete when the script reads it (with a route on, Playwright also bypasses the HTTP cache).
+      await page.route('**/assets/photo-modal*.js', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      });
+      await page.reload();
+      await expect(handbookImage).toHaveClass(/message-photo-thumb/);
+      expect(await handbookImage.evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
+      await handbookImage.click();
+      await expect(page.locator('#photoModal')).toBeVisible();
+      await expect(page.locator('#photoModalImg')).toHaveAttribute('src', handbookImageSrc);
     } finally {
       fs.rmSync(path.dirname(imagePath), { recursive: true, force: true });
     }

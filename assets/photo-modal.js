@@ -50,7 +50,8 @@ function decorateHandbookImages() {
         }
 
         image.classList.add('message-photo-thumb', 'js-photo-modal-trigger');
-        image.dataset.photoUrl = image.currentSrc || image.getAttribute('src') || '';
+        // the attribute, not currentSrc: currentSrc turns absolute once the image has loaded (a timing race)
+        image.dataset.photoUrl = image.getAttribute('src') || image.currentSrc || '';
         image.dataset.photoName = image.dataset.photoName || derivePhotoName(image.dataset.photoUrl);
     });
 }
