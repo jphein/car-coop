@@ -32,8 +32,14 @@ test.describe('car handbook', () => {
     await expect(page).toHaveURL(/\/admin\/car\/\d+\/handbook(?:\/edit)?$/);
 
     // The first handbook opens its editor directly on the show route.
-    if (!(await page.locator('#car_handbook_form_content').isVisible())) {
-      await page.getByRole('link', { name: 'Edit' }).click();
+    // toHaveURL passes once the navigation commits and isVisible() does not
+    // wait, so on a slow load it would read "no form" before the page has
+    // rendered: wait for the form or the Edit link first, then branch.
+    const form = page.locator('#car_handbook_form_content');
+    const editLink = page.getByRole('link', { name: 'Edit' });
+    await expect(form.or(editLink).first()).toBeVisible();
+    if (!(await form.isVisible())) {
+      await editLink.click();
       await expect(page).toHaveURL(/\/admin\/car\/\d+\/handbook\/edit$/);
     }
 
