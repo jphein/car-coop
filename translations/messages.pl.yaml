@@ -157,6 +157,7 @@ filter:
   total: Łącznie
 
 messageboard:
+  mobile_title: Tablica
   title: Tablica ogłoszeń
   total_messages: "%count% wiadomości"
   new_message: Nowa wiadomość
@@ -176,6 +177,7 @@ messageboard:
   download_photo: Pobierz
   close: Zamknij
 parking:
+  mobile_title: Parking
   title: Miejsce parkingowe
   add_current_location: Dodaj bieżącą lokalizację jako miejsce parkingowe
   use_current_location: Użyj bieżącej lokalizacji

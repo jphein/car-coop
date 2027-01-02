@@ -157,6 +157,7 @@ filter:
   total: Totaal
 
 messageboard:
+  mobile_title: Prikbord
   title: Prikbord
   total_messages: "%count% berichten"
   new_message: Nieuw bericht
@@ -176,6 +177,7 @@ messageboard:
   download_photo: Downloaden
   close: Sluiten
 parking:
+  mobile_title: Parkeren
   title: Parkeerlocatie
   add_current_location: Huidige locatie als parkeerlocatie instellen
   use_current_location: Huidige locatie gebruiken

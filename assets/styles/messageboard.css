@@ -1,6 +1,13 @@
 /* ── Message cards ─────────────────────────────────────────── */
 .message-card {
+    overflow-wrap: anywhere;
     border-color: rgba(214, 167, 203, 0.38);
+}
+
+.message-card__header,
+.message-card__header > div {
+    flex-wrap: wrap;
+    gap: .5rem;
 }
 
 .message-card__header {

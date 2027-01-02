@@ -157,6 +157,7 @@ filter:
   total: Total
 
 messageboard:
+  mobile_title: Tableau
   title: Tableau d'affichage
   total_messages: "%count% messages"
   new_message: Nouveau message
@@ -176,6 +177,7 @@ messageboard:
   download_photo: Télécharger
   close: Fermer
 parking:
+  mobile_title: Parking
   title: Lieu de stationnement
   add_current_location: Ajouter la position actuelle comme lieu de stationnement
   use_current_location: Utiliser la position actuelle

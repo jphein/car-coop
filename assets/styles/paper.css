@@ -124,7 +124,7 @@ html[data-theme="paper"] {
         border-top: 2px solid var(--ink) !important;
         box-shadow: none;
     }
-    .mobile-nav-item { min-width: 0; overflow-wrap: anywhere; justify-content: flex-start; }
+    .mobile-nav-item i { font-size: 1rem; }
     .mobile-nav-item.active::before { background: var(--raspberry); }
     .paper-megaphone, #mobile-nav-messages { --art: url('../static/paper/megaphone.png'); }
     .paper-calendar, #mobile-nav-calendar { --art: url('../static/paper/calendar.png'); }
@@ -283,6 +283,5 @@ html[data-theme="paper"] {
         .page-header, .accordion-body { padding: .875rem; }
         .page-header > div > form { max-width: 100%; }
         .paper-title::before { width: 44px; height: 44px; }
-        body:has(#mobile-bottom-nav) { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
     }
 }

@@ -167,6 +167,7 @@ filter:
   total: Gesamt
 
 messageboard:
+  mobile_title: Pinnwand
   title: Pinnwand
   total_messages: "%count% Nachrichten"
   new_message: Neue Nachricht
@@ -186,6 +187,7 @@ messageboard:
   download_photo: Herunterladen
   close: Schließen
 parking:
+  mobile_title: Parken
   title: Parkposition
   add_current_location: Aktuelle Position als Parkposition speichern
   use_current_location: Aktuelle Position verwenden

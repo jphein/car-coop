@@ -158,6 +158,7 @@ filter:
   total: Total
 
 messageboard:
+  mobile_title: Board
   title: Message board
   total_messages: "%count% messages"
   new_message: New message
@@ -177,6 +178,7 @@ messageboard:
   download_photo: Download
   close: Close
 parking:
+  mobile_title: Parking
   title: Parking location
   add_current_location: Add current location as parking location
   use_current_location: Use current location
