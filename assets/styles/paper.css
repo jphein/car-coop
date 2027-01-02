@@ -110,7 +110,8 @@ html[data-theme="paper"] {
         min-width: 0;
         max-width: min(65vw, 22rem);
     }
-    #navbar-brand-name { overflow: hidden; text-overflow: ellipsis; }
+    /* Ink on the paper background above, whatever data-bs-theme the navbar carries. */
+    #navbar-brand-name { overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
     .nav-link, .mobile-nav-item, .dropdown-item { color: var(--ink); font-weight: 700; }
     .nav-link:hover, .dropdown-item:is(:hover, :focus), .mobile-nav-item.active {
         background: var(--mint);
